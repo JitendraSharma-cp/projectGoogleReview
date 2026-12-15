@@ -52,6 +52,8 @@ export function explainMetaError(code?: number, status?: number): string {
 }
 
 const PHONE_RE = /^\d{10,15}$/;
+const LANG_CANDIDATES = ["en_US", "en", "en_GB"];
+let workingLang = "en_US";
 
 class MetaCloudProvider implements WhatsAppProvider {
   readonly name = "meta-cloud-api";
@@ -103,20 +105,39 @@ class MetaCloudProvider implements WhatsAppProvider {
     }
   }
 
-  private template(to: string, name: string, params: string[]) {
-    return this.post(to, {
-      type: "template",
-      template: {
-        name,
-        language: { code: "en_US" },
-        components: [
-          {
-            type: "body",
-            parameters: params.map((p) => ({ type: "text", text: templateParam(p) })),
-          },
-        ],
-      },
-    });
+  /**
+   * Templates are matched by name AND language. The spec says en_US, but a template created as plain
+   * "English" has code "en" (and "English (UK)" is en_GB). On error 132001 we try the others and
+   * remember whichever one Meta accepts.
+   */
+  private async template(to: string, name: string, params: string[]): Promise<WAResult> {
+    const order = [workingLang, ...LANG_CANDIDATES.filter((l) => l !== workingLang)];
+    let last: WAResult = { ok: false, error: "No template language tried" };
+    for (const code of order) {
+      last = await this.post(to, {
+        type: "template",
+        template: {
+          name,
+          language: { code },
+          components: [
+            {
+              type: "body",
+              parameters: params.map((p) => ({ type: "text", text: templateParam(p) })),
+            },
+          ],
+        },
+      });
+      if (last.ok) {
+        workingLang = code;
+        return last;
+      }
+      if (last.code !== 132001) return last; // other errors will not be fixed by another language
+    }
+    return {
+      ...last,
+      error:
+        "Template not found (error 132001) in en_US, en or en_GB. Check the template name, that its status is Active, and that it belongs to the same WhatsApp Business Account as WHATSAPP_PHONE_NUMBER_ID.",
+    };
   }
 
   private text(to: string, body: string) {

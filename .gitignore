@@ -8,3 +8,6 @@ next-env.d.ts
 .env*.local
 npm-debug.log*
 .DS_Store
+
+# local-only files that may contain real phone numbers
+.local-import/

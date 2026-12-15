@@ -71,7 +71,7 @@ Copy `.env.example` to `.env.local` and fill in only what you want. Restart `npm
    - `WA_TEMPLATE_FOUNDER_ALERT` body: `Private escalation from {{1}} ({{2}}). Urgency: {{3}}. Summary: {{4}} Suggested reply: {{5}}`
 6. **If a template variable is empty**, the app sends free-form text. That only delivers **inside the 24-hour window after the recipient has messaged your business number**. The Integration Status panel says so.
 
-Error codes are translated to plain language: 100 (token and phone number ID mismatch), 190 (token expired), 131030 (recipient not in allowed list), 131047 (24-hour window closed), 132001 (template not found).
+Error codes are translated to plain language: 100 (token and phone number ID mismatch), 190 (token expired), 131030 (recipient not in allowed list), 131047 (24-hour window closed), 132001 (template not found). If a template is rejected with 132001 the app automatically retries with the language codes `en` and `en_GB` before giving up, because a template created as plain "English" has code `en`, not `en_US`.
 
 ### Google Sheets (Apps Script)
 1. Create a new Google Sheet.
