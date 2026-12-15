@@ -1,4 +1,6 @@
-import { CheckCircle2, AlertTriangle } from "lucide-react";
+"use client";
+
+import { useState } from "react";
 import type { IntegrationStatusItem } from "@/lib/types";
 
 export default function IntegrationPanel({
@@ -8,35 +10,47 @@ export default function IntegrationPanel({
   items: IntegrationStatusItem[];
   demoMode: boolean;
 }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = items.find((i) => i.id === openId);
   return (
-    <section aria-label="Integration Status" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">Integration Status</h2>
+    <section aria-label="Integration Status" className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Integrations</span>
+        {items.map((i) => (
+          <button
+            key={i.id}
+            type="button"
+            onClick={() => setOpenId(openId === i.id ? null : i.id)}
+            aria-expanded={openId === i.id}
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${
+              i.status === "green"
+                ? "bg-emerald-50 text-emerald-900 ring-emerald-200 hover:bg-emerald-100"
+                : "bg-amber-50 text-amber-900 ring-amber-200 hover:bg-amber-100"
+            } ${openId === i.id ? "ring-2" : ""}`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${i.status === "green" ? "bg-emerald-500" : "bg-amber-500"}`}
+              aria-label={i.status === "green" ? "OK" : "Needs attention"}
+            />
+            {i.label}
+          </button>
+        ))}
         {demoMode && (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Demo Mode</span>
+          <span className="rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">Demo mode</span>
         )}
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {items.map((i) => (
-          <li
-            key={i.id}
-            className={`rounded-xl border p-3 text-sm ${
-              i.status === "green" ? "border-emerald-300 bg-emerald-50" : "border-amber-300 bg-amber-50"
-            }`}
-          >
-            <div className="flex items-center gap-2 font-semibold text-slate-900">
-              {i.status === "green" ? (
-                <CheckCircle2 size={16} className="text-emerald-600" aria-label="OK" />
-              ) : (
-                <AlertTriangle size={16} className="text-amber-600" aria-label="Needs attention" />
-              )}
-              {i.label}
-            </div>
-            <p className="mt-1 text-slate-800">{i.message}</p>
-            {i.detail && <p className="mt-1 text-xs text-slate-600">{i.detail}</p>}
-          </li>
-        ))}
-      </ul>
+      {open && (
+        <div
+          className={`animate-rise rounded-2xl p-3 text-sm ring-1 ${
+            open.status === "green" ? "bg-emerald-50/60 ring-emerald-200" : "bg-amber-50/70 ring-amber-200"
+          }`}
+        >
+          <p className="font-semibold text-slate-900">
+            {open.label}: <span className="font-medium">{open.message}</span>
+          </p>
+          {open.detail && <p className="mt-1 text-xs leading-relaxed text-slate-700">{open.detail}</p>}
+        </div>
+      )}
     </section>
   );
 }

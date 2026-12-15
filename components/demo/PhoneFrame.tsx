@@ -1,24 +1,27 @@
+/** Follows the window height so the whole control center fits on one screen. */
+const PHONE_H = "clamp(520px, calc(100vh - 210px), 740px)";
+
 export default function PhoneFrame({ src, reloadKey }: { src: string | null; reloadKey: number }) {
   return (
-    <div className="mx-auto w-[340px] shrink-0">
-      <div className="rounded-[44px] bg-slate-900 p-3 shadow-2xl ring-1 ring-slate-700">
-        <div className="relative overflow-hidden rounded-[32px] bg-white">
-          <div className="absolute left-1/2 top-2 z-10 h-5 w-24 -translate-x-1/2 rounded-full bg-slate-900" aria-hidden />
+    <div className="mx-auto w-[330px] shrink-0">
+      <div className="rounded-[46px] bg-slate-900 p-2.5 shadow-[0_30px_60px_-20px_rgba(15,23,42,0.45)]">
+        <div className="relative overflow-hidden rounded-[38px] bg-[#f5f6fb]">
+          <div className="absolute left-1/2 top-2.5 z-10 h-5 w-20 -translate-x-1/2 rounded-full bg-slate-900" aria-hidden />
           {src ? (
             <iframe
               key={`${src}-${reloadKey}`}
               src={src}
               title="Client phone view"
-              className="block h-[680px] w-full border-0 pt-4"
+              style={{ height: PHONE_H }} className="block w-full border-0 pt-6"
             />
           ) : (
-            <div className="flex h-[680px] items-center justify-center p-6 text-center text-sm text-slate-500">
-              Select a client to preview their phone view.
+            <div style={{ height: PHONE_H }} className="flex items-center justify-center p-6 text-center text-sm text-slate-500">
+              Select a client to preview their phone.
             </div>
           )}
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-slate-500">Live view of the client link</p>
+      <p className="mt-3 text-center text-xs text-slate-500">What the client sees</p>
     </div>
   );
 }

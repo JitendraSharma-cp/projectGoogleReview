@@ -1,5 +1,6 @@
 import TopNav from "@/components/TopNav";
 import FeedbackClient from "@/components/FeedbackClient";
+import NotReady from "@/components/NotReady";
 import { loadState } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
 
   let name = "";
   let service = "";
+  let pending = false;
   if (projectId) {
     try {
       const state = await loadState();
@@ -23,6 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       if (c) {
         name = c.name;
         service = c.service;
+        pending = c.status === "Pending" || c.status === "Paid"; // link has not been sent yet
       }
     } catch {
       /* fall through to defaults */
@@ -36,12 +39,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const showNav = !embed && !projectId; // real client links (with projectId) never show demo navigation
 
   return (
-    <main className="mx-auto w-full max-w-md px-4 pb-10 pt-4">
+    <main className="mx-auto w-full max-w-md px-4 pb-10 pt-5">
       {showNav && (
         <div className="mb-4 flex justify-center">
           <TopNav active="phone" />
         </div>
       )}
+      {pending ? (
+        <NotReady companyName={process.env.NEXT_PUBLIC_COMPANY_NAME || "CreatPix Infotech"} embed={embed} />
+      ) : (
       <FeedbackClient
         name={name}
         service={service}
@@ -51,6 +57,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         companyUrl={process.env.NEXT_PUBLIC_COMPANY_URL || "https://creatpix.com"}
         fallbackIdentity={!projectId}
       />
+      )}
     </main>
   );
 }

@@ -1,50 +1,52 @@
-import { BellRing, BellOff, Bot, Mail, Cpu } from "lucide-react";
+import { BellOff, BellRing, Bot, Cpu, MessageSquareReply } from "lucide-react";
 import type { PublicClient, PublicEscalation } from "@/lib/types";
 import { StatusBadge, UrgencyBadge } from "./badges";
 
 export function ClientsTable({ clients }: { clients: PublicClient[] }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="1_Client_Deliveries">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">Client Deliveries</h2>
-      <p className="mb-3 font-mono text-xs text-slate-500">1_Client_Deliveries</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-xs">
-          <thead className="text-slate-600">
-            <tr className="border-b border-slate-200">
-              <th className="py-2 pr-2 font-semibold">Project_ID</th>
-              <th className="py-2 pr-2 font-semibold">Client</th>
-              <th className="py-2 pr-2 font-semibold">WhatsApp</th>
-              <th className="py-2 pr-2 font-semibold">Service</th>
-              <th className="py-2 pr-2 font-semibold">Status</th>
-              <th className="py-2 font-semibold">Updated</th>
+    <section className="panel flex h-full min-h-0 flex-col" aria-label="1_Client_Deliveries">
+      <div className="mb-3 flex shrink-0 items-baseline justify-between">
+        <h2 className="text-sm font-semibold text-slate-900">Deliveries</h2>
+        <span className="font-mono text-[11px] text-slate-500">1_Client_Deliveries</span>
+      </div>
+      <div className="scroll-thin -mx-1 min-h-0 flex-1 overflow-auto px-1">
+        <table className="w-full min-w-[520px] text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-white">
+            <tr className="text-[11px] uppercase tracking-wide text-slate-500">
+              <th className="pb-2 pr-3 font-semibold">ID</th>
+              <th className="pb-2 pr-3 font-semibold">Client</th>
+              <th className="pb-2 pr-3 font-semibold">WhatsApp</th>
+              <th className="pb-2 pr-3 font-semibold">Service</th>
+              <th className="pb-2 pr-3 font-semibold">Status</th>
+              <th className="pb-2 font-semibold">Updated</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {clients.map((c) => (
-              <tr key={c.projectId} className="border-b border-slate-100 align-top">
-                <td className="py-2 pr-2 font-mono">{c.projectId}</td>
-                <td className="py-2 pr-2 font-medium text-slate-900">{c.name}</td>
-                <td className="py-2 pr-2 font-mono text-slate-600">{c.phoneMasked}</td>
-                <td className="py-2 pr-2">{c.service}</td>
-                <td className="py-2 pr-2">
+              <tr key={c.projectId} className="align-top">
+                <td className="py-2.5 pr-3 font-mono text-slate-500">{c.projectId}</td>
+                <td className="py-2.5 pr-3 font-medium text-slate-900">{c.name}</td>
+                <td className="py-2.5 pr-3 font-mono text-slate-600">{c.phoneMasked}</td>
+                <td className="py-2.5 pr-3 text-slate-700">{c.service}</td>
+                <td className="py-2.5 pr-3">
                   <StatusBadge status={c.status} />
                   {c.reviewSimulated && <div className="mt-1 text-[10px] text-slate-500">review simulated (demo only)</div>}
                   {c.status === "WhatsApp Link Sent" && c.waSent === false && (
                     <div className="mt-1 text-[10px] text-slate-500">not delivered (preview only)</div>
                   )}
                 </td>
-                <td className="py-2 text-slate-600">{new Date(c.updatedAt).toLocaleTimeString()}</td>
+                <td className="py-2.5 text-slate-500">{new Date(c.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
               </tr>
             ))}
             {clients.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-4 text-center text-slate-500">No rows</td>
+                <td colSpan={6} className="py-6 text-center text-slate-500">No rows</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">
+      <p className="mt-3 shrink-0 text-[11px] text-slate-500">
         &quot;Review Link Opened&quot; means the client opened the Google link. It does not mean a review was posted.
       </p>
     </section>
@@ -53,74 +55,79 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
 
 export function Escalations({ items }: { items: PublicEscalation[] }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="2_Private_Escalations">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">Private Escalations</h2>
-      <p className="mb-3 font-mono text-xs text-slate-500">2_Private_Escalations · {items.length} row{items.length === 1 ? "" : "s"}</p>
+    <section className="panel flex h-full min-h-0 flex-col" aria-label="2_Private_Escalations">
+      <div className="mb-3 flex shrink-0 items-baseline justify-between">
+        <h2 className="text-sm font-semibold text-slate-900">
+          Private escalations
+          {items.length > 0 && (
+            <span className="ml-2 rounded-full bg-red-600 px-2 py-0.5 align-middle text-[11px] font-bold text-white">{items.length}</span>
+          )}
+        </h2>
+        <span className="font-mono text-[11px] text-slate-500">2_Private_Escalations</span>
+      </div>
+      <div className="scroll-thin -mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1 pr-2">
       {items.length === 0 && (
-        <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
-          No escalations yet. Use the phone view to send one.
+        <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">
+          Nothing here yet. Escalations sent from the phone appear instantly.
         </p>
       )}
       <ul className="space-y-3">
         {items.map((e) => (
-          <li key={e.id} className="rounded-xl border-2 border-red-300 bg-red-50 p-4" role="alert">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-bold text-red-900">
+          <li key={e.id} role="alert" className="animate-rise overflow-hidden rounded-2xl bg-white ring-1 ring-red-200">
+            <div className="flex items-center justify-between gap-2 bg-red-50 px-4 py-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-red-950">
                   {e.clientName} <span className="font-mono text-xs font-normal text-red-700">{e.projectId}</span>
                 </p>
-                <p className="font-mono text-xs text-slate-700">{e.phoneMasked}</p>
+                <p className="font-mono text-[11px] text-slate-600">{e.phoneMasked}</p>
               </div>
               <UrgencyBadge urgency={e.urgency} />
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {e.chips.map((c) => (
-                <span key={c} className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-red-900 ring-1 ring-red-300">
-                  {c}
-                </span>
-              ))}
+            <div className="space-y-3 px-4 py-3 text-sm text-slate-800">
+              <div className="flex flex-wrap gap-1.5">
+                {e.chips.map((c) => (
+                  <span key={c} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                    {c}
+                  </span>
+                ))}
+              </div>
+              {e.note && <p className="border-l-2 border-slate-300 pl-3 italic text-slate-700">&ldquo;{e.note}&rdquo;</p>}
+              <div className="rounded-xl bg-slate-50 p-3">
+                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <Bot size={13} aria-hidden /> AI summary
+                </p>
+                <p>{e.summary}</p>
+              </div>
+              <div className="rounded-xl bg-brand-50/60 p-3">
+                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-brand-700">
+                  <MessageSquareReply size={13} aria-hidden /> Suggested first reply
+                </p>
+                <p>{e.suggestedReply}</p>
+              </div>
             </div>
-            {e.note && <p className="mt-2 rounded-lg bg-white p-2 text-sm italic text-slate-800">&ldquo;{e.note}&rdquo;</p>}
-            <div className="mt-3 space-y-2 text-sm text-slate-900">
-              <p className="flex items-start gap-2">
-                <Bot size={14} className="mt-0.5 shrink-0" aria-hidden />
-                <span>
-                  <span className="font-semibold">AI summary: </span>
-                  {e.summary}
-                </span>
-              </p>
-              <p className="flex items-start gap-2">
-                <Mail size={14} className="mt-0.5 shrink-0" aria-hidden />
-                <span>
-                  <span className="font-semibold">Suggested first reply (Account Manager): </span>
-                  {e.suggestedReply}
-                </span>
-              </p>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-xs">
               {e.founderAlertSent ? (
-                <span className="flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-1 font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-1 font-semibold text-white">
                   <BellRing size={12} aria-hidden /> Founder WhatsApp Alert Sent
                 </span>
               ) : e.aiSource === "sheet" ? null : (
-                <span
-                  className="flex items-center gap-1 rounded-full bg-slate-200 px-2 py-1 font-semibold text-slate-800"
-                  title={e.founderAlertError}
-                >
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 px-2.5 py-1 font-semibold text-slate-800" title={e.founderAlertError}>
                   <BellOff size={12} aria-hidden /> Alert not sent (demo mode)
                 </span>
               )}
-              <span className="flex items-center gap-1 rounded-full bg-white px-2 py-1 text-slate-700 ring-1 ring-slate-300">
-                <Cpu size={12} aria-hidden /> {e.aiSource === "gemini" ? e.aiModel : e.aiSource === "sheet" ? "imported from sheet" : "rule-based fallback"}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
+                <Cpu size={12} aria-hidden />
+                {e.aiSource === "gemini" ? e.aiModel : e.aiSource === "sheet" ? "imported from sheet" : "rule-based fallback"}
               </span>
-              <span className="text-slate-500">{new Date(e.timestamp).toLocaleTimeString()}</span>
+              <span className="ml-auto text-slate-500">{new Date(e.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
             </div>
-            {!e.founderAlertSent && e.founderAlertError && (
-              <p className="mt-2 text-xs text-slate-700">{e.founderAlertError}</p>
+            {!e.founderAlertSent && e.founderAlertError && e.aiSource !== "sheet" && (
+              <p className="px-4 pb-3 text-xs text-slate-600">{e.founderAlertError}</p>
             )}
           </li>
         ))}
       </ul>
+      </div>
     </section>
   );
 }

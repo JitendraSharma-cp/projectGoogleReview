@@ -1,17 +1,16 @@
 import Link from "next/link";
-import { MonitorSmartphone, LayoutDashboard } from "lucide-react";
 
 export default function TopNav({ active }: { active: "phone" | "demo" }) {
-  const base = "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition";
-  const on = "bg-brand-600 text-white";
-  const off = "text-slate-700 hover:bg-slate-200";
+  const base = "rounded-full px-4 py-1.5 text-sm font-medium transition";
+  const on = "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200";
+  const off = "text-slate-600 hover:text-slate-900";
   return (
-    <nav className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Primary">
+    <nav className="inline-flex rounded-full bg-slate-200/60 p-1" aria-label="Primary">
       <Link href="/" className={`${base} ${active === "phone" ? on : off}`}>
-        <MonitorSmartphone size={16} aria-hidden /> Client Phone View
+        Phone view
       </Link>
       <Link href="/demo" className={`${base} ${active === "demo" ? on : off}`}>
-        <LayoutDashboard size={16} aria-hidden /> Live Demo Control Center
+        Control center
       </Link>
     </nav>
   );

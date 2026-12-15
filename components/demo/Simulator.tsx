@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCheck, Loader2, Plus, Send, Timer } from "lucide-react";
+import { CheckCheck, Loader2, Plus, Send, Timer, X } from "lucide-react";
 import { SERVICES, type PublicClient } from "@/lib/types";
 import { clientLinkMessage } from "@/lib/messages";
 import { StatusBadge } from "./badges";
@@ -39,6 +39,7 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
   const [invoice, setInvoice] = useState<"Pending" | "Paid">("Pending");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [countdown, setCountdown] = useState<Record<string, number>>({});
   const [sending, setSending] = useState<Record<string, boolean>>({});
   const [previews, setPreviews] = useState<Record<string, Preview>>({});
@@ -116,6 +117,7 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
     }
     setName("");
     setPhone("91");
+    setAdding(false);
     const id: string = r.data.client.projectId;
     onSelect(id);
     onChanged();
@@ -139,25 +141,32 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
         : null)
     : null;
 
-  const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
-
   return (
-    <section className="space-y-4" aria-label="Client Delivery and Billing Simulator">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">Client Delivery &amp; Billing Simulator</h2>
-        <p className="mb-3 font-mono text-xs text-slate-500">1_Client_Deliveries</p>
-        <form onSubmit={addClient} className="space-y-3">
+    <div className="flex h-full min-h-0 flex-col gap-3">
+    <section className="panel flex min-h-0 flex-1 flex-col" aria-label="Client Delivery and Billing Simulator">
+      <div className="mb-3 flex shrink-0 items-center justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Clients</h2>
+          <p className="font-mono text-[11px] text-slate-500">1_Client_Deliveries</p>
+        </div>
+        <button type="button" className="btn-quiet btn-sm" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
+          {adding ? <X size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
+          {adding ? "Close" : "Add client"}
+        </button>
+      </div>
+
+      <div className="scroll-thin -mx-1 min-h-0 flex-1 space-y-3 overflow-y-auto px-1 py-1 pr-2">
+      {adding && (
+        <form onSubmit={addClient} className="animate-rise space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200/70">
           <div>
-            <label htmlFor="cname" className="mb-1 block text-xs font-medium text-slate-700">Client Name</label>
-            <input id="cname" className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
+            <label htmlFor="cname" className="label">Client name</label>
+            <input id="cname" className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
           </div>
           <div>
-            <label htmlFor="cphone" className="mb-1 block text-xs font-medium text-slate-700">
-              WhatsApp Number (91XXXXXXXXXX)
-            </label>
+            <label htmlFor="cphone" className="label">WhatsApp number (91XXXXXXXXXX)</label>
             <input
               id="cphone"
-              className={input}
+              className="field"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               inputMode="numeric"
@@ -168,116 +177,122 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="csvc" className="mb-1 block text-xs font-medium text-slate-700">Service Delivered</label>
-              <select id="csvc" className={input} value={service} onChange={(e) => setService(e.target.value)}>
+              <label htmlFor="csvc" className="label">Service</label>
+              <select id="csvc" className="field" value={service} onChange={(e) => setService(e.target.value)}>
                 {SERVICES.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="cinv" className="mb-1 block text-xs font-medium text-slate-700">Invoice_Status</label>
-              <select
-                id="cinv"
-                className={input}
-                value={invoice}
-                onChange={(e) => setInvoice(e.target.value as "Pending" | "Paid")}
-              >
+              <label htmlFor="cinv" className="label">Invoice</label>
+              <select id="cinv" className="field" value={invoice} onChange={(e) => setInvoice(e.target.value as "Pending" | "Paid")}>
                 <option>Pending</option>
                 <option>Paid</option>
               </select>
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Plus size={16} aria-hidden />}
-            Add Client
+          <button type="submit" disabled={busy} className="btn-primary w-full">
+            {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
+            Add
           </button>
         </form>
-        {error && (
-          <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800">
-            {error}
-          </p>
-        )}
-      </div>
+      )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-        <ul className="divide-y divide-slate-100">
-          {clients.map((c) => {
-            const cd = countdown[c.projectId];
-            const isSel = c.projectId === selectedId;
-            return (
-              <li key={c.projectId} className={`rounded-xl p-2 ${isSel ? "bg-brand-50" : ""}`}>
-                <button type="button" onClick={() => onSelect(c.projectId)} className="w-full text-left" aria-pressed={isSel}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {c.name} <span className="font-mono text-xs font-normal text-slate-500">{c.projectId}</span>
-                    </span>
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
+          {error}
+        </p>
+      )}
+
+      <ul className="space-y-2">
+        {clients.map((c) => {
+          const cd = countdown[c.projectId];
+          const isSel = c.projectId === selectedId;
+          return (
+            <li
+              key={c.projectId}
+              className={`rounded-2xl bg-white p-3 ring-1 transition ${
+                isSel ? "ring-2 ring-brand-500 shadow-sm" : "ring-slate-200 hover:ring-slate-300"
+              }`}
+            >
+              <button type="button" onClick={() => onSelect(c.projectId)} className="flex w-full items-start gap-3 text-left" aria-pressed={isSel}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700">
+                  {c.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold text-slate-900">{c.name}</span>
+                    <span className="font-mono text-[11px] text-slate-500">{c.projectId}</span>
+                  </span>
+                  <span className="block truncate text-xs text-slate-600">{c.service}</span>
+                  <span className="mt-1.5 block">
                     <StatusBadge status={c.status} />
-                  </div>
-                  <div className="text-xs text-slate-600">{c.service}</div>
-                </button>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  </span>
+                </span>
+              </button>
+              {(c.status === "Pending" || (c.status === "Paid" && cd === undefined && !sending[c.projectId]) || cd !== undefined || sending[c.projectId]) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 pl-12">
                   {c.status === "Pending" && (
-                    <button
-                      type="button"
-                      onClick={() => markPaid(c.projectId)}
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      Mark Invoice Paid
+                    <button type="button" onClick={() => markPaid(c.projectId)} className="btn-primary btn-sm">
+                      Mark paid
                     </button>
                   )}
                   {c.status === "Paid" && cd === undefined && !sending[c.projectId] && (
-                    <button
-                      type="button"
-                      onClick={() => sendLink(c.projectId)}
-                      className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
-                    >
-                      <Send size={12} aria-hidden /> Send link now
+                    <button type="button" onClick={() => sendLink(c.projectId)} className="btn-primary btn-sm">
+                      <Send size={12} aria-hidden /> Send now
                     </button>
                   )}
                   {cd !== undefined && (
-                    <span className="flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
-                      <Timer size={12} aria-hidden /> Sending WhatsApp link in {cd}s
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+                      <Timer size={12} aria-hidden /> Sending in {cd}s
                     </span>
                   )}
                   {sending[c.projectId] && (
-                    <span className="flex items-center gap-1 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
                       <Loader2 size={12} className="animate-spin" aria-hidden /> Sending...
                     </span>
                   )}
                 </div>
-              </li>
-            );
-          })}
-          {clients.length === 0 && <li className="p-3 text-sm text-slate-500">No clients. Add one above or Reset Demo.</li>}
-        </ul>
+              )}
+            </li>
+          );
+        })}
+        {clients.length === 0 && (
+          <li className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">No clients yet. Add one, or press Reset.</li>
+        )}
+      </ul>
       </div>
+    </section>
 
       {selected && preview && (
-        <div className="rounded-2xl border border-slate-200 bg-[#e5ddd5] p-3 shadow-sm" aria-label="WhatsApp message preview">
-          <p className="mb-2 text-xs font-semibold text-slate-700">WhatsApp preview to {selected.name}</p>
-          <div className="max-w-[92%] rounded-xl rounded-tl-sm bg-white p-3 text-sm text-slate-900 shadow">
-            <p className="whitespace-pre-wrap break-words">
-              {preview.text.replace(preview.link, "").trimEnd()}{" "}
-              <a href={preview.link} target="_blank" rel="noopener noreferrer" className="break-all text-sky-700 underline">
-                {preview.link}
-              </a>
-            </p>
-            <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
-              now <CheckCheck size={12} aria-hidden />
-            </p>
+        <div className="scroll-thin animate-rise max-h-[270px] shrink-0 overflow-y-auto rounded-2xl ring-1 ring-slate-200" aria-label="WhatsApp message preview">
+          <div className="flex items-center gap-2 bg-[#075e54] px-3 py-2 text-xs font-medium text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold">
+              {selected.name.trim().charAt(0).toUpperCase()}
+            </span>
+            WhatsApp to {selected.name}
           </div>
-          <p className={`mt-2 text-xs ${preview.whatsappSent ? "text-emerald-800" : "text-slate-700"}`}>
+          <div className="bg-[#e7ded5] p-3">
+            <div className="max-w-[92%] rounded-xl rounded-tl-sm bg-white p-3 text-sm text-slate-900 shadow-sm">
+              <p className="whitespace-pre-wrap break-words">
+                {preview.text.replace(preview.link, "").trimEnd()}{" "}
+                <a href={preview.link} target="_blank" rel="noopener noreferrer" className="break-all text-sky-700 underline">
+                  {preview.link}
+                </a>
+              </p>
+              <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
+                now <CheckCheck size={12} className={preview.whatsappSent ? "text-sky-500" : ""} aria-hidden />
+              </p>
+            </div>
+          </div>
+          <p className={`px-3 py-2 text-xs ${preview.whatsappSent ? "bg-emerald-50 text-emerald-900" : "bg-slate-50 text-slate-700"}`}>
             {preview.whatsappSent
               ? "Delivered to WhatsApp via Meta Cloud API."
               : `Preview only, not delivered${preview.note ? `: ${preview.note}` : " (WhatsApp not configured)."}`}
           </p>
         </div>
       )}
-    </section>
+    </div>
   );
 }

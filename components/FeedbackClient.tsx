@@ -1,7 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Lock, Mic, Send, Star } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ExternalLink,
+  Loader2,
+  Lock,
+  Mic,
+  Send,
+  Star,
+} from "lucide-react";
+import Logo from "./Logo";
 import { ISSUE_CHIPS } from "@/lib/types";
 
 interface Props {
@@ -14,7 +26,7 @@ interface Props {
   fallbackIdentity: boolean;
 }
 
-const QUESTIONS = [
+const PROMPTS = [
   "How did the design and build of your store/website turn out for you?",
   "What was communication and delivery timing like?",
   "How did you find our technical support and responsiveness?",
@@ -22,10 +34,37 @@ const QUESTIONS = [
 
 const MAX_NOTE = 300;
 
-// Both cards share exactly the same container + button styling so neither is visually favoured.
-const cardCls = "rounded-2xl border border-slate-300 bg-white p-5 shadow-sm";
-const btnCls =
-  "flex w-full min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-base font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
+/** Both options use this exact structure and button style, so neither is visually favoured. */
+function OptionCard({
+  icon,
+  title,
+  text,
+  children,
+  labelId,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+  children: React.ReactNode;
+  labelId: string;
+}) {
+  return (
+    <section className="card animate-rise" aria-labelledby={labelId}>
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <h2 id={labelId} className="text-base font-semibold text-slate-900">
+            {title}
+          </h2>
+          <p className="mt-0.5 text-sm leading-snug text-slate-600">{text}</p>
+        </div>
+      </div>
+      <div className="mt-4 space-y-3">{children}</div>
+    </section>
+  );
+}
 
 export default function FeedbackClient(p: Props) {
   const placeOk = /^[A-Za-z0-9_-]{5,}$/.test(p.placeId);
@@ -83,7 +122,11 @@ export default function FeedbackClient(p: Props) {
     setError("");
     try {
       const res = await postEvent({ type: "private_escalation", chips, note: note.trim() });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; founderAlertSent?: boolean } | null;
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        founderAlertSent?: boolean;
+      } | null;
       if (!res.ok || !data?.ok) {
         setError(data?.error || "We could not send your message. Please try again in a moment.");
       } else {
@@ -97,50 +140,70 @@ export default function FeedbackClient(p: Props) {
   }
 
   return (
-    <div className="space-y-4">
-      <header className="space-y-3 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{p.companyName}</p>
-        <h1 className="text-2xl font-bold leading-tight text-slate-900">
-          Thank you for partnering with CreatPix, {p.name}!
+    <div className="space-y-5">
+      <header className="animate-rise space-y-3 pt-1">
+        <div className="flex items-center gap-2">
+          <Logo size={30} />
+          <span className="text-sm font-semibold text-slate-800">{p.companyName}</span>
+        </div>
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight text-slate-900">
+          Thank you, {p.name}!
         </h1>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-700 ring-1 ring-brand-100">
-          <CheckCircle2 size={14} aria-hidden /> Delivered: {p.service}
+        <p className="text-[15px] leading-relaxed text-slate-600">
+          Thank you for partnering with CreatPix on your project. We would love to hear how it went.
+        </p>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
+          <CheckCircle2 size={14} className="text-brand-600" aria-hidden />
+          Delivered: {p.service}
         </span>
-        <p className="text-sm text-slate-600">Two ways to share feedback. Pick whichever suits you.</p>
       </header>
 
-      {/* Card A: public Google review */}
-      <section className={cardCls} aria-labelledby="card-a">
-        <h2 id="card-a" className="flex items-center gap-2 text-lg font-bold text-slate-900">
-          <Star size={18} aria-hidden /> Public Google Review
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">Some things you may want to cover in your own words:</p>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-800">
-          {QUESTIONS.map((q) => (
-            <li key={q}>{q}</li>
-          ))}
-        </ul>
-        <p className="mt-3 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-          <Mic size={16} className="mt-0.5 shrink-0" aria-hidden />
-          <span>Tip: tap the microphone on your keyboard and just say it. The words are always yours.</span>
-        </p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Choose how you would like to share</p>
+
+      {/* Option 1: public Google review */}
+      <OptionCard
+        labelId="opt-google"
+        icon={<Star size={20} aria-hidden />}
+        title="Public Google review"
+        text="Share your experience on Google, in your own words."
+      >
+        <details className="group rounded-xl bg-slate-50 ring-1 ring-slate-200/70">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm font-medium text-slate-700">
+            Need ideas? Things you could mention
+            <ChevronDown size={16} className="transition group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="space-y-3 px-3 pb-3 text-sm text-slate-700">
+            <ul className="list-disc space-y-1.5 pl-5">
+              {PROMPTS.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+            <p className="flex items-start gap-2 text-slate-600">
+              <Mic size={15} className="mt-0.5 shrink-0" aria-hidden />
+              <span>Tip: tap the microphone on your keyboard and just say it. The words are always yours.</span>
+            </p>
+          </div>
+        </details>
 
         {!placeOk && (
-          <div role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"
+          >
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
             <span>Google Place ID not configured</span>
           </div>
         )}
 
-        <button type="button" className={`${btnCls} mt-4`} onClick={openGoogle} disabled={!placeOk || linkBusy}>
-          <ExternalLink size={18} aria-hidden /> Post Public Google Review
+        <button type="button" className="btn-primary min-h-12 w-full text-[15px]" onClick={openGoogle} disabled={!placeOk || linkBusy}>
+          <ExternalLink size={17} aria-hidden /> Write a Google review
         </button>
 
         {!placeOk && (
-          <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+          <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4"
+              className="mt-0.5 h-4 w-4 accent-brand-600"
               checked={simulated}
               onChange={(e) => toggleSimulated(e.target.checked)}
             />
@@ -150,20 +213,23 @@ export default function FeedbackClient(p: Props) {
             </span>
           </label>
         )}
-      </section>
+      </OptionCard>
 
-      {/* Card B: private escalation (same container + button styling as Card A) */}
-      <section className={cardCls} aria-labelledby="card-b">
-        <h2 id="card-b" className="flex items-center gap-2 text-lg font-bold text-slate-900">
-          <Lock size={18} aria-hidden /> Private Leadership Escalation
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Prefer to talk to us directly? Your message goes only to our leadership team, not to Google.
-        </p>
-
+      {/* Option 2: private escalation */}
+      <OptionCard
+        labelId="opt-private"
+        icon={<Lock size={20} aria-hidden />}
+        title="Private message to our team"
+        text="Something not right? Tell our leadership team directly. It is not posted anywhere."
+      >
         {done ? (
-          <div role="status" className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />
+          <div
+            role="status"
+            className="animate-rise flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-sm leading-relaxed text-emerald-900 ring-1 ring-emerald-200"
+          >
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <Check size={16} aria-hidden />
+            </span>
             <span>
               {done.founderAlertSent
                 ? "Thank you. Our Project Lead has been alerted on WhatsApp and will reach out to resolve this immediately."
@@ -171,31 +237,35 @@ export default function FeedbackClient(p: Props) {
             </span>
           </div>
         ) : !open ? (
-          <button type="button" className={`${btnCls} mt-4`} onClick={() => setOpen(true)} aria-expanded={false}>
-            Faced an Issue? Tell Our Leadership Team Privately
+          <button type="button" className="btn-primary min-h-12 w-full text-[15px]" onClick={() => setOpen(true)} aria-expanded={false}>
+            <Lock size={17} aria-hidden /> Tell us privately
           </button>
         ) : (
-          <div className="mt-4 space-y-4">
-            <div role="group" aria-label="Issue topics" className="flex flex-wrap gap-2">
-              {ISSUE_CHIPS.map((c) => {
-                const on = chips.includes(c);
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleChip(c)}
-                    disabled={submitting}
-                    className={`chip-focus rounded-full border px-3 py-2 text-sm font-medium transition ${
-                      on
-                        ? "border-brand-600 bg-brand-600 text-white"
-                        : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
-                    }`}
-                  >
-                    {c}
-                  </button>
-                );
-              })}
+          <div className="animate-rise space-y-4">
+            <div>
+              <p className="mb-2 text-xs font-medium text-slate-600">What was it about? Pick any that apply.</p>
+              <div role="group" aria-label="Issue topics" className="flex flex-wrap gap-2">
+                {ISSUE_CHIPS.map((c) => {
+                  const on = chips.includes(c);
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleChip(c)}
+                      disabled={submitting}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium ring-1 transition ${
+                        on
+                          ? "bg-brand-600 text-white ring-brand-600"
+                          : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
+                      }`}
+                    >
+                      {on && <Check size={13} aria-hidden />}
+                      {c}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div>
               <label htmlFor="note" className="sr-only">
@@ -209,27 +279,40 @@ export default function FeedbackClient(p: Props) {
                 rows={4}
                 disabled={submitting}
                 placeholder="Tell us what we can fix right away (Optional)..."
-                className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900 placeholder:text-slate-500"
+                className="field resize-none"
               />
               <p className="mt-1 text-right text-xs text-slate-500">
                 {note.length}/{MAX_NOTE}
               </p>
             </div>
             {error && (
-              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
                 {error}
               </p>
             )}
-            <button type="button" className={btnCls} onClick={submitPrivate} disabled={submitting}>
-              {submitting ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Send size={18} aria-hidden />}
-              {submitting ? "Sending..." : "Send Privately to Leadership"}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn-quiet min-h-12 shrink-0 px-4"
+                onClick={() => {
+                  setOpen(false);
+                  setError("");
+                }}
+                disabled={submitting}
+              >
+                Cancel
+              </button>
+              <button type="button" className="btn-primary min-h-12 flex-1 text-[15px]" onClick={submitPrivate} disabled={submitting}>
+                {submitting ? <Loader2 size={17} className="animate-spin" aria-hidden /> : <Send size={17} aria-hidden />}
+                {submitting ? "Sending..." : "Send"}
+              </button>
+            </div>
           </div>
         )}
-      </section>
+      </OptionCard>
 
-      <footer className="pt-2 text-center text-xs text-slate-500">
-        <a href={p.companyUrl} target="_blank" rel="noopener noreferrer" className="underline">
+      <footer className="pb-2 pt-1 text-center text-xs text-slate-500">
+        <a href={p.companyUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-slate-300 underline-offset-2">
           {p.companyName}
         </a>
         <span> · Both options are open to every client.</span>
