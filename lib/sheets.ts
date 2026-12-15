@@ -112,3 +112,8 @@ export function upsertClientRows(clients: ClientRecord[]): Promise<SheetsResult>
 export function appendEscalationRows(items: EscalationRecord[]): Promise<SheetsResult> {
   return callWebApp({ action: "append_escalations", rows: items.map(escalationToRow) });
 }
+
+/** Clears both tabs (keeps headers) and writes the given clients. Used by Reset Demo. */
+export function resetSheets(clients: ClientRecord[]): Promise<SheetsResult> {
+  return callWebApp({ action: "reset_sheets", rows: clients.map(clientToRow) });
+}

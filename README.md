@@ -101,7 +101,7 @@ Details:
 - **A new row can be added by hand.** Type a `Client_Name`; the script fills `Project_ID` (next `CPX-n`) and `Invoice_Status = Pending`. Put the number in as `91XXXXXXXXXX`.
 - **Only edits trigger anything.** Rows pulled in by *Sync from Sheet* never send WhatsApp messages, even if they say Paid. Only a live edit of `Invoice_Status` does.
 - **Status is only applied if that cell was edited**, so renaming a client never reverts a status the app already moved on.
-- **Reset Demo clears the app only**, not the sheet. The next sync brings the sheet rows back. Delete rows in the sheet to remove them there.
+- **Reset Demo resets the sheet too** (when Sheets is configured): both tabs are cleared down to their header row and the 3 seed clients are written back. This needs the latest `Code.gs` deployed (the `reset_sheets` action). Anyone who can open `/demo` can trigger it, so add auth before real use.
 - **No loops.** Writes the app makes to the sheet do not fire the edit trigger.
 - The live direction only works against the **deployed** app (set `APP_URL` in `Code.gs`). Locally, use the **Sync from Sheet** button.
 

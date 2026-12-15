@@ -71,6 +71,12 @@ function doPost(e) {
         var esc = getSheet_(ss, ESCALATION_SHEET, ESCALATION_HEADERS);
         (body.rows || []).slice(0, 100).forEach(function (r) { appendRow_(esc, ESCALATION_HEADERS, r); });
         return json_({ ok: true });
+      case "reset_sheets":
+        resetSheet_(getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS), CLIENT_HEADERS.length);
+        resetSheet_(getSheet_(ss, ESCALATION_SHEET, ESCALATION_HEADERS), ESCALATION_HEADERS.length);
+        var fresh = getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS);
+        (body.rows || []).slice(0, 100).forEach(function (r) { upsertClient_(fresh, r); });
+        return json_({ ok: true });
       case "list_clients":
         return json_({ ok: true, rows: readRows_(getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS), CLIENT_HEADERS) });
       case "list_escalations":
@@ -218,6 +224,12 @@ function upsertClient_(sheet, row) {
   var range = sheet.getRange(target, 1, 1, CLIENT_HEADERS.length);
   range.setNumberFormat("@");
   range.setValues([values]);
+}
+
+// Removes every data row below the header (keeps the header and formatting of row 1).
+function resetSheet_(sheet, width) {
+  var last = sheet.getLastRow();
+  if (last > 1) sheet.getRange(2, 1, last - 1, Math.max(width, sheet.getLastColumn())).clearContent();
 }
 
 function readRows_(sheet, headers) {

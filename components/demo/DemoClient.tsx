@@ -91,7 +91,13 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
   async function reset() {
     setResetting(true);
     try {
-      await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      setSyncMsg("");
+      const res = await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const j = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; sheets?: { ok: boolean; skipped?: boolean; error?: string } } | null;
+      if (!j?.ok) setSyncMsg(j?.error ?? "Reset failed.");
+      else if (j.sheets?.skipped) setSyncMsg("Demo reset. Google Sheets not configured, so no sheet was touched.");
+      else if (j.sheets?.ok) setSyncMsg("Demo reset: app and both sheets cleared, 3 sample clients written.");
+      else setSyncMsg("App reset, but the sheet could not be reset: " + (j.sheets?.error ?? "unknown error"));
       setSelectedId(null);
       setReloadKey((k) => k + 1);
       await refresh();
