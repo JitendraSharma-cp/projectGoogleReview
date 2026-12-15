@@ -1,10 +1,9 @@
 import { json, limited, parseBody } from "@/lib/api";
-import { clientLinkMessage } from "@/lib/messages";
-import { feedbackLink, findClient, newProjectId, noteSheets, noteWa, toPublicClient } from "@/lib/ops";
+import { sendLinkFlow } from "@/lib/flow";
+import { feedbackLink, findClient, newProjectId, noteSheets, toPublicClient } from "@/lib/ops";
 import { upsertClientRow } from "@/lib/sheets";
 import { mutate } from "@/lib/store";
 import { triggerSchema } from "@/lib/validation";
-import { getWhatsApp } from "@/lib/whatsapp";
 import { cleanText } from "@/lib/sanitize";
 import { log, safeErr } from "@/lib/env";
 import type { ClientRecord } from "@/lib/types";
@@ -61,55 +60,15 @@ export async function POST(req: Request) {
     }
 
     // send_link
-    const prepared = await mutate((s) => {
-      const c = findClient(s, input.projectId);
-      if (!c) return { error: "Client not found", code: 404 as const };
-      if (c.status !== "Paid" && c.status !== "WhatsApp Link Sent") {
-        return { error: "Invoice must be Paid before the link is sent", code: 409 as const };
-      }
-      c.status = "WhatsApp Link Sent";
-      c.feedbackLink = feedbackLink(c.projectId, req);
-      c.updatedAt = new Date().toISOString();
-      return { client: { ...c } };
-    });
-    if ("error" in prepared) return json({ ok: false, error: prepared.error }, prepared.code);
-    const client = prepared.client;
-
-    const wa = getWhatsApp();
-    const [waR, shR] = await Promise.allSettled([
-      wa.sendClientLink({
-        to: client.phone,
-        clientName: client.name,
-        service: client.service,
-        link: client.feedbackLink,
-      }),
-      upsertClientRow(client),
-    ]);
-    const waRes = waR.status === "fulfilled" ? waR.value : { ok: false, error: "WhatsApp step crashed" };
-    const shRes = shR.status === "fulfilled" ? shR.value : { ok: false, error: "Sheets step crashed" };
-
-    const updated = await mutate((s) => {
-      noteWa(s, waRes);
-      noteSheets(s, shRes);
-      const c = findClient(s, client.projectId);
-      if (c) {
-        c.waSent = waRes.ok;
-        c.waNote = waRes.ok ? undefined : waRes.error;
-        return { ...c };
-      }
-      return client;
-    });
-
+    const r = await sendLinkFlow(input.projectId, req);
+    if (!r.ok) return json({ ok: false, error: r.error }, r.code);
     return json({
       ok: true,
-      client: toPublicClient(updated),
-      whatsappSent: waRes.ok,
-      whatsappNote: waRes.ok ? null : waRes.error ?? null,
-      sheetsOk: shRes.ok,
-      preview: {
-        text: clientLinkMessage({ name: client.name, service: client.service, link: client.feedbackLink }),
-        link: client.feedbackLink,
-      },
+      client: toPublicClient(r.client),
+      whatsappSent: r.whatsappSent,
+      whatsappNote: r.whatsappNote,
+      sheetsOk: r.sheetsOk,
+      preview: r.preview,
     });
   } catch (e) {
     log.warn("trigger", `Unhandled: ${safeErr(e)}`);

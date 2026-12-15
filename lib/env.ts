@@ -57,15 +57,20 @@ export const env = {
 };
 
 export function appUrlFor(req?: Request): string {
-  if (env.appUrl) return env.appUrl;
+  const configured = env.appUrl;
+  let origin = "";
   if (req) {
     try {
-      return new URL(req.url).origin;
+      origin = new URL(req.url).origin;
     } catch {
-      /* fall through */
+      /* ignore */
     }
   }
-  return "http://localhost:3000";
+  const isLocal = (u: string) => /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(u);
+  // A localhost APP_URL left in a deployed environment would produce unusable client links:
+  // prefer the real request origin in that case.
+  if (configured && !(isLocal(configured) && origin && !isLocal(origin))) return configured;
+  return origin || "http://localhost:3000";
 }
 
 /** Remove any configured secret value from a string before logging/returning it. */

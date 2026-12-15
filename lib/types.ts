@@ -52,7 +52,7 @@ export interface EscalationRecord {
   urgency: Urgency;
   suggestedReply: string;
   clientAck: string;
-  aiSource: "gemini" | "rule-based";
+  aiSource: "gemini" | "rule-based" | "sheet";
   aiModel: string; // model id or "rule-based"
   founderAlertSent: boolean;
   founderAlertError?: string;

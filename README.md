@@ -77,13 +77,33 @@ Error codes are translated to plain language: 100 (token and phone number ID mis
 1. Create a new Google Sheet.
 2. For each CSV in [google-sheet-templates/](google-sheet-templates/): create a tab named exactly `1_Client_Deliveries` / `2_Private_Escalations`, then **File > Import > Upload**, choose the CSV, import location **Replace current sheet**.
 3. **Extensions > Apps Script**. Replace the contents with [Code.gs](google-sheet-templates/apps-script/Code.gs).
-4. Make up a long random string. Paste it into `SHARED_SECRET` at the top of `Code.gs`, and set the **same value** as `WEBHOOK_SECRET` in the app env.
+4. Make up a long random string. Paste it into `SHARED_SECRET` at the top of `Code.gs`, and set the **same value** as `WEBHOOK_SECRET` in the app env. Set `APP_URL` in `Code.gs` to your **deployed** URL (Apps Script cannot reach localhost).
 5. **Deploy > New deployment > Web app**. Execute as: **Me**. Who has access: **Anyone**. Click Deploy.
 6. Google shows an "unverified app" prompt: **Authorize access** > choose your account > **Advanced** > **Go to (project) (unsafe)** > **Allow**. This is your own script.
 7. Copy the **/exec** URL into `GOOGLE_SHEETS_WEBAPP_URL`.
-8. **After any edit to Code.gs:** Deploy > Manage deployments > pencil icon > Version: **New version** > Deploy. Saving alone does not update the live URL.
+8. In the Apps Script editor pick the function **installTrigger** in the dropdown and click **Run** (once). Approve the extra permissions (it needs "connect to an external service" to tell the app about edits). This is what makes typing `Paid` in the sheet work.
+9. **After any edit to Code.gs:** Deploy > Manage deployments > pencil icon > Version: **New version** > Deploy. Saving alone does not update the live URL.
 
-Apps Script cannot read custom headers, so the app sends the secret inside the JSON body. If the secret is missing or wrong, the script returns `Unauthorized` and the panel turns amber.
+Apps Script cannot read custom headers, so the secret travels inside the JSON body in both directions. If the secret is missing or wrong, the script returns `Unauthorized` and the panel turns amber.
+
+### Two-way sync with the sheet
+
+The sheet and the app stay in step in three ways:
+
+| Direction | When | What happens |
+|---|---|---|
+| App to sheet | Every status change, escalation, new client | Row upserted by `Project_ID` (escalations appended) |
+| Sheet to app, live | You edit a row in `1_Client_Deliveries` | The `onSheetEdit` trigger posts the row to `/api/sheet-hook`. A new row becomes a client. Setting `Invoice_Status` to **Paid** sends the WhatsApp link, just like **Mark Invoice Paid**, and writes `WhatsApp Link Sent` back. |
+| Both ways, bulk | **Sync from Sheet** button (also runs once when `/demo` opens) | All sheet rows are pulled in; app-only rows are pushed to the sheet. |
+
+Details:
+- **Newer wins.** For a client that exists on both sides, the copy with the later `Status_Updated_At` wins. The edit trigger stamps that column for you.
+- **A new row can be added by hand.** Type a `Client_Name`; the script fills `Project_ID` (next `CPX-n`) and `Invoice_Status = Pending`. Put the number in as `91XXXXXXXXXX`.
+- **Only edits trigger anything.** Rows pulled in by *Sync from Sheet* never send WhatsApp messages, even if they say Paid. Only a live edit of `Invoice_Status` does.
+- **Status is only applied if that cell was edited**, so renaming a client never reverts a status the app already moved on.
+- **Reset Demo clears the app only**, not the sheet. The next sync brings the sheet rows back. Delete rows in the sheet to remove them there.
+- **No loops.** Writes the app makes to the sheet do not fire the edit trigger.
+- The live direction only works against the **deployed** app (set `APP_URL` in `Code.gs`). Locally, use the **Sync from Sheet** button.
 
 ### Upstash Redis
 1. Create a free Redis database at [upstash.com](https://upstash.com/).
@@ -165,11 +185,13 @@ Caveats: the Sheets Trigger **polls (about 1 minute minimum)**; credentials, spr
 - `/api/state`, `/api/trigger` (create, mark paid, send link), `/api/event` (link opened, private escalation), `/api/reset` behave correctly via curl, including zod rejection of a bad phone number, chip whitelisting, empty-escalation rejection, and per-IP rate limiting (429).
 - With nothing configured, WhatsApp, Gemini, Sheets and Redis all degrade to amber without breaking the flow; the rule-based fallback produced the summary, urgency and reply.
 - `/` and `/demo` return 200 and `/` renders the greeting and the "Google Place ID not configured" warning.
+- `/api/sheet-hook` (with all real credentials blanked): rejects a wrong secret (401) and a bad project id (400); creates a client; sends the link only on Pending/new to Paid; ignores a stale status when only another cell was edited; accepts a deliberate downgrade.
+- The sheet merge logic (`lib/sync.ts`) in an isolated unit run: newer timestamp wins, invalid rows/phones/statuses are handled, escalations import with whitelisted chips, a second run changes nothing.
 - Both n8n JSON files parse as valid JSON.
 
 **Not tested (needs your credentials or a real browser/device):**
 - Real Upstash, Gemini, Meta WhatsApp and Google Sheets calls. The code follows their documented REST formats but has never hit a live account. Gemini model names (`gemini-3.1-flash-lite`, `gemini-flash-latest`) come from your spec and were not verified.
-- The Apps Script (`Code.gs`) has not been run in Google.
+- The Apps Script (`Code.gs`) as shipped in this repo, in particular the new `onSheetEdit` trigger, `installTrigger`, and the list/batch actions, has not been run in Google. The `/api/sync` route has not been exercised against a real sheet.
 - The UI has not been checked in a real browser or on a physical phone (layout, iframe behaviour, popup handling on iOS Safari).
 - Meta template approval, template parameter formatting against approved templates, and WhatsApp delivery.
 - The n8n workflows.

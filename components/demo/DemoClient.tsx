@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RotateCcw } from "lucide-react";
+import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import type { IntegrationStatusItem, PublicClient, PublicEscalation } from "@/lib/types";
 import IntegrationPanel from "./IntegrationPanel";
 import PhoneFrame from "./PhoneFrame";
@@ -23,6 +23,8 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [resetting, setResetting] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -40,6 +42,46 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
     const t = setInterval(() => void refresh(), 3000);
     return () => clearInterval(t);
   }, [refresh]);
+
+  const syncSheet = useCallback(
+    async (auto: boolean) => {
+      setSyncing(true);
+      if (!auto) setSyncMsg("");
+      try {
+        const res = await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const j = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          skipped?: boolean;
+          error?: string;
+          added?: number;
+          updated?: number;
+          escalationsAdded?: number;
+          pushedToSheet?: number;
+          pushError?: string | null;
+        } | null;
+        if (!j || (!j.ok && !j.skipped)) {
+          setSyncMsg(j?.error ?? "Sheet sync failed.");
+        } else if (j.skipped) {
+          if (!auto) setSyncMsg(j.error ?? "Sheets not configured.");
+        } else {
+          setSyncMsg(
+            `Synced: ${j.added} added, ${j.updated} updated from sheet, ${j.pushedToSheet} sent to sheet, ${j.escalationsAdded} escalations imported.${j.pushError ? " " + j.pushError : ""}`,
+          );
+        }
+        await refresh();
+      } catch {
+        setSyncMsg("Sheet sync failed (network).");
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [refresh],
+  );
+
+  // One automatic sync when the control center opens.
+  useEffect(() => {
+    void syncSheet(true);
+  }, [syncSheet]);
 
   // Default selection: first client.
   useEffect(() => {
@@ -72,6 +114,15 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
           {offline && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Reconnecting...</span>}
           <button
             type="button"
+            onClick={() => void syncSheet(false)}
+            disabled={syncing}
+            className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+          >
+            {syncing ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <RefreshCw size={16} aria-hidden />}
+            Sync from Sheet
+          </button>
+          <button
+            type="button"
             onClick={reset}
             disabled={resetting}
             className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
@@ -81,6 +132,12 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
           </button>
         </div>
       </div>
+
+      {syncMsg && (
+        <p role="status" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+          {syncMsg}
+        </p>
+      )}
 
       {data && <IntegrationPanel items={data.integrations} demoMode={data.demoMode} />}
 

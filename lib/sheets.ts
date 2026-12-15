@@ -1,10 +1,13 @@
 import { env, log, safeErr } from "./env";
 import type { ClientRecord, EscalationRecord } from "./types";
 
+export type SheetRow = Record<string, string>;
+
 export interface SheetsResult {
   ok: boolean;
   skipped?: boolean;
   error?: string;
+  rows?: SheetRow[];
 }
 
 async function callWebApp(body: Record<string, unknown>): Promise<SheetsResult> {
@@ -16,10 +19,9 @@ async function callWebApp(body: Record<string, unknown>): Promise<SheetsResult> 
     return { ok: false, error };
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 9000);
+  const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
     // Apps Script cannot read custom headers, so the shared secret travels in the JSON body.
-    // Content-Type text/plain avoids a CORS preflight style request; Apps Script parses postData either way.
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -29,7 +31,7 @@ async function callWebApp(body: Record<string, unknown>): Promise<SheetsResult> 
       cache: "no-store",
     });
     const text = await res.text();
-    let json: { ok?: boolean; error?: string } | null = null;
+    let json: { ok?: boolean; error?: string; rows?: unknown } | null = null;
     try {
       json = JSON.parse(text);
     } catch {
@@ -46,7 +48,8 @@ async function callWebApp(body: Record<string, unknown>): Promise<SheetsResult> 
       log.warn("sheets", error);
       return { ok: false, error };
     }
-    return { ok: true };
+    const rows = Array.isArray(json.rows) ? (json.rows as SheetRow[]) : undefined;
+    return { ok: true, rows };
   } catch (e) {
     const error =
       e instanceof Error && e.name === "AbortError" ? "Sheets request timed out." : `Sheets error: ${safeErr(e)}`;
@@ -57,35 +60,55 @@ async function callWebApp(body: Record<string, unknown>): Promise<SheetsResult> 
   }
 }
 
+export function clientToRow(c: ClientRecord): SheetRow {
+  return {
+    Project_ID: c.projectId,
+    Client_Name: c.name,
+    WhatsApp_Number: c.phone,
+    Service_Delivered: c.service,
+    Invoice_Status: c.status,
+    Feedback_Link: c.feedbackLink,
+    Status_Updated_At: c.updatedAt,
+  };
+}
+
+export function escalationToRow(e: EscalationRecord): SheetRow {
+  return {
+    Timestamp: e.timestamp,
+    Project_ID: e.projectId,
+    Client_Name: e.clientName,
+    WhatsApp_Number: e.phone,
+    Issue_Chips: e.chips.join("; "),
+    Note: e.note,
+    AI_Summary: e.summary,
+    Urgency: e.urgency,
+    Suggested_Reply: e.suggestedReply,
+    Founder_Alert_Sent: e.founderAlertSent ? "Yes" : "No",
+  };
+}
+
 export function upsertClientRow(c: ClientRecord): Promise<SheetsResult> {
-  return callWebApp({
-    action: "upsert_client",
-    row: {
-      Project_ID: c.projectId,
-      Client_Name: c.name,
-      WhatsApp_Number: c.phone,
-      Service_Delivered: c.service,
-      Invoice_Status: c.status,
-      Feedback_Link: c.feedbackLink,
-      Status_Updated_At: c.updatedAt,
-    },
-  });
+  return callWebApp({ action: "upsert_client", row: clientToRow(c) });
 }
 
 export function appendEscalationRow(e: EscalationRecord): Promise<SheetsResult> {
-  return callWebApp({
-    action: "append_escalation",
-    row: {
-      Timestamp: e.timestamp,
-      Project_ID: e.projectId,
-      Client_Name: e.clientName,
-      WhatsApp_Number: e.phone,
-      Issue_Chips: e.chips.join("; "),
-      Note: e.note,
-      AI_Summary: e.summary,
-      Urgency: e.urgency,
-      Suggested_Reply: e.suggestedReply,
-      Founder_Alert_Sent: e.founderAlertSent ? "Yes" : "No",
-    },
-  });
+  return callWebApp({ action: "append_escalation", row: escalationToRow(e) });
+}
+
+// ---- two-way sync helpers ----
+
+export function listClientRows(): Promise<SheetsResult> {
+  return callWebApp({ action: "list_clients" });
+}
+
+export function listEscalationRows(): Promise<SheetsResult> {
+  return callWebApp({ action: "list_escalations" });
+}
+
+export function upsertClientRows(clients: ClientRecord[]): Promise<SheetsResult> {
+  return callWebApp({ action: "upsert_clients", rows: clients.map(clientToRow) });
+}
+
+export function appendEscalationRows(items: EscalationRecord[]): Promise<SheetsResult> {
+  return callWebApp({ action: "append_escalations", rows: items.map(escalationToRow) });
 }

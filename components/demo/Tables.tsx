@@ -102,7 +102,7 @@ export function Escalations({ items }: { items: PublicEscalation[] }) {
                 <span className="flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-1 font-semibold text-white">
                   <BellRing size={12} aria-hidden /> Founder WhatsApp Alert Sent
                 </span>
-              ) : (
+              ) : e.aiSource === "sheet" ? null : (
                 <span
                   className="flex items-center gap-1 rounded-full bg-slate-200 px-2 py-1 font-semibold text-slate-800"
                   title={e.founderAlertError}
@@ -111,7 +111,7 @@ export function Escalations({ items }: { items: PublicEscalation[] }) {
                 </span>
               )}
               <span className="flex items-center gap-1 rounded-full bg-white px-2 py-1 text-slate-700 ring-1 ring-slate-300">
-                <Cpu size={12} aria-hidden /> {e.aiSource === "gemini" ? e.aiModel : "rule-based fallback"}
+                <Cpu size={12} aria-hidden /> {e.aiSource === "gemini" ? e.aiModel : e.aiSource === "sheet" ? "imported from sheet" : "rule-based fallback"}
               </span>
               <span className="text-slate-500">{new Date(e.timestamp).toLocaleTimeString()}</span>
             </div>

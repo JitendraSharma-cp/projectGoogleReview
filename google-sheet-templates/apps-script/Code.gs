@@ -1,22 +1,28 @@
 /**
- * CreatPix Feedback Engine: Google Sheets receiver (Apps Script web app).
+ * CreatPix Feedback Engine: Google Sheets two-way sync (Apps Script web app).
  *
  * SETUP
  * 1. Paste your WEBHOOK_SECRET value (the same one you put in the app's env vars)
  *    between the quotes below. Use a long random string. Do NOT share this file
  *    publicly after pasting the secret.
- * 2. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.
- * 3. Copy the /exec URL into GOOGLE_SHEETS_WEBAPP_URL.
- * 4. After ANY edit to this file: Deploy > Manage deployments > pencil icon >
+ * 2. Set APP_URL to your DEPLOYED app (Apps Script cannot reach localhost).
+ * 3. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.
+ * 4. Copy the /exec URL into GOOGLE_SHEETS_WEBAPP_URL.
+ * 5. Run installTrigger() ONCE from the editor (select it in the function
+ *    dropdown > Run) and approve the permissions. This makes edits you type into
+ *    the sheet (for example Invoice_Status = Paid) reach the app.
+ * 6. After ANY edit to this file: Deploy > Manage deployments > pencil icon >
  *    Version: New version > Deploy. (Saving alone does not update the live URL.)
  *
- * Apps Script cannot read custom HTTP headers, so the app sends the secret
- * inside the JSON body as {"secret": "..."}.
+ * Apps Script cannot read custom HTTP headers, so the secret travels inside the
+ * JSON body as {"secret": "..."} in both directions.
  */
 var SHARED_SECRET = "PASTE_YOUR_WEBHOOK_SECRET_HERE"; // <-- paste WEBHOOK_SECRET here
+var APP_URL = "https://your-app.vercel.app"; // <-- your deployed app, no trailing slash
 
 var CLIENT_SHEET = "1_Client_Deliveries";
 var ESCALATION_SHEET = "2_Private_Escalations";
+var MAX_ROWS = 500;
 
 var CLIENT_HEADERS = [
   "Project_ID", "Client_Name", "WhatsApp_Number", "Service_Delivered",
@@ -32,6 +38,9 @@ function doGet() {
   return json_({ ok: true, service: "creatpix-feedback-engine" });
 }
 
+// ---------------------------------------------------------------------------
+// App -> Sheet (and Sheet -> App reads): web app endpoint
+// ---------------------------------------------------------------------------
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
@@ -47,15 +56,28 @@ function doPost(e) {
     lock.waitLock(20000);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    if (body.action === "upsert_client") {
-      upsertClient_(getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS), body.row || {});
-      return json_({ ok: true });
+    switch (body.action) {
+      case "upsert_client":
+        upsertClient_(getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS), body.row || {});
+        return json_({ ok: true });
+      case "upsert_clients":
+        var sheet = getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS);
+        (body.rows || []).slice(0, 100).forEach(function (r) { upsertClient_(sheet, r); });
+        return json_({ ok: true });
+      case "append_escalation":
+        appendRow_(getSheet_(ss, ESCALATION_SHEET, ESCALATION_HEADERS), ESCALATION_HEADERS, body.row || {});
+        return json_({ ok: true });
+      case "append_escalations":
+        var esc = getSheet_(ss, ESCALATION_SHEET, ESCALATION_HEADERS);
+        (body.rows || []).slice(0, 100).forEach(function (r) { appendRow_(esc, ESCALATION_HEADERS, r); });
+        return json_({ ok: true });
+      case "list_clients":
+        return json_({ ok: true, rows: readRows_(getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS), CLIENT_HEADERS) });
+      case "list_escalations":
+        return json_({ ok: true, rows: readRows_(getSheet_(ss, ESCALATION_SHEET, ESCALATION_HEADERS), ESCALATION_HEADERS) });
+      default:
+        return json_({ ok: false, error: "Unknown action" });
     }
-    if (body.action === "append_escalation") {
-      appendRow_(getSheet_(ss, ESCALATION_SHEET, ESCALATION_HEADERS), ESCALATION_HEADERS, body.row || {});
-      return json_({ ok: true });
-    }
-    return json_({ ok: false, error: "Unknown action" });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message ? err.message : err) });
   } finally {
@@ -63,6 +85,89 @@ function doPost(e) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Sheet -> App: installable edit trigger
+// ---------------------------------------------------------------------------
+
+/** Run this ONCE from the editor. Safe to re-run (it replaces the old trigger). */
+function installTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "onSheetEdit") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("onSheetEdit").forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+}
+
+/**
+ * Fires when a person edits the sheet. Rows in 1_Client_Deliveries are sent to
+ * the app. Edits made by the app itself (setValues) do not fire this trigger,
+ * so there is no loop.
+ */
+function onSheetEdit(e) {
+  if (!e || !e.range) return;
+  var sheet = e.range.getSheet();
+  if (sheet.getName() !== CLIENT_SHEET) return;
+
+  var first = Math.max(e.range.getRow(), 2);
+  var last = Math.min(e.range.getLastRow(), first + 49);
+  if (last < first) return;
+
+  var lock = LockService.getScriptLock();
+  var rows = [];
+  var changed = [];
+  // Hold the lock only while touching the sheet. The app calls doPost() while we
+  // wait for its answer, so the lock must be free by then.
+  lock.waitLock(20000);
+  try {
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+    var col = {};
+    headers.forEach(function (h, i) { col[h] = i + 1; });
+    if (!col.Project_ID || !col.Client_Name) return;
+
+    for (var r = first; r <= last; r++) {
+      var values = sheet.getRange(r, 1, 1, headers.length).getValues()[0];
+      var obj = {};
+      headers.forEach(function (h, i) { obj[h] = cellText_(values[i]); });
+      if (!obj.Client_Name) continue;
+
+      if (!obj.Project_ID) {
+        obj.Project_ID = nextProjectId_(sheet, col.Project_ID);
+        sheet.getRange(r, col.Project_ID).setNumberFormat("@").setValue(obj.Project_ID);
+      }
+      if (!obj.Invoice_Status && col.Invoice_Status) {
+        obj.Invoice_Status = "Pending";
+        sheet.getRange(r, col.Invoice_Status).setValue("Pending");
+      }
+      if (col.Status_Updated_At && e.range.getColumn() !== col.Status_Updated_At) {
+        obj.Status_Updated_At = new Date().toISOString();
+        sheet.getRange(r, col.Status_Updated_At).setNumberFormat("@").setValue(obj.Status_Updated_At);
+      }
+      rows.push(obj);
+    }
+    for (var c = e.range.getColumn(); c <= e.range.getLastColumn(); c++) {
+      if (headers[c - 1]) changed.push(headers[c - 1]);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  rows.forEach(function (obj) {
+    try {
+      var res = UrlFetchApp.fetch(APP_URL.replace(/\/+$/, "") + "/api/sheet-hook", {
+        method: "post",
+        contentType: "application/json",
+        payload: JSON.stringify({ secret: SHARED_SECRET, changed: changed, row: obj }),
+        muteHttpExceptions: true
+      });
+      console.log(obj.Project_ID + " -> HTTP " + res.getResponseCode() + " " + res.getContentText().slice(0, 200));
+    } catch (err) {
+      console.error("Could not reach app: " + err);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
 function getSheet_(ss, name, headers) {
   var sheet = ss.getSheetByName(name);
   if (!sheet) sheet = ss.insertSheet(name);
@@ -77,6 +182,12 @@ function getSheet_(ss, name, headers) {
 function safe_(v) {
   var s = v === null || v === undefined ? "" : String(v);
   return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function cellText_(v) {
+  if (v === null || v === undefined) return "";
+  if (Object.prototype.toString.call(v) === "[object Date]") return v.toISOString();
+  return String(v).trim();
 }
 
 function toRow_(headers, row) {
@@ -100,13 +211,39 @@ function upsertClient_(sheet, row) {
   if (last > 1) {
     var ids = sheet.getRange(2, 1, last - 1, 1).getValues();
     for (var i = 0; i < ids.length; i++) {
-      if (String(ids[i][0]) === id) { target = i + 2; break; }
+      if (String(ids[i][0]).trim() === id) { target = i + 2; break; }
     }
   }
   if (!target) target = last + 1;
   var range = sheet.getRange(target, 1, 1, CLIENT_HEADERS.length);
   range.setNumberFormat("@");
   range.setValues([values]);
+}
+
+function readRows_(sheet, headers) {
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  var count = Math.min(last - 1, MAX_ROWS);
+  var data = sheet.getRange(2, 1, count, headers.length).getValues();
+  return data
+    .map(function (vals) {
+      var o = {};
+      headers.forEach(function (h, i) { o[h] = cellText_(vals[i]); });
+      return o;
+    })
+    .filter(function (o) { return o[headers[0]] || o[headers[1]]; });
+}
+
+function nextProjectId_(sheet, idCol) {
+  var max = 207; // app seed data uses CPX-204..207
+  var last = sheet.getLastRow();
+  if (last > 1) {
+    sheet.getRange(2, idCol, last - 1, 1).getValues().forEach(function (r) {
+      var m = /^CPX-(\d+)$/.exec(String(r[0]).trim());
+      if (m) max = Math.max(max, Number(m[1]));
+    });
+  }
+  return "CPX-" + (max + 1);
 }
 
 function json_(obj) {
