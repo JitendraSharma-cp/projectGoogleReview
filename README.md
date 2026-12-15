@@ -58,7 +58,7 @@ Copy `.env.example` to `.env.local` and fill in only what you want. Restart `npm
 
 ### Gemini
 1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and create an API key.
-2. Set `GEMINI_API_KEY`. Optionally set `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) and `GEMINI_FALLBACK_MODEL` (default `gemini-flash-latest`). Model names change over time; check the current list in AI Studio if you get HTTP 404 in the panel.
+2. Set `GEMINI_API_KEY`. Optionally set `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) and `GEMINI_FALLBACK_MODEL` (default `gemini-flash-lite-latest`). Model names change over time; check the current list in AI Studio if you get HTTP 404 in the panel.
 3. The key is sent in the `x-goog-api-key` header, never in a URL. On 503/429 the app retries once after 1s, then tries the fallback model, then uses the rule-based fallback.
 
 ### Meta WhatsApp Cloud API
@@ -190,7 +190,7 @@ Caveats: the Sheets Trigger **polls (about 1 minute minimum)**; credentials, spr
 - Both n8n JSON files parse as valid JSON.
 
 **Not tested (needs your credentials or a real browser/device):**
-- Real Upstash, Gemini, Meta WhatsApp and Google Sheets calls. The code follows their documented REST formats but has never hit a live account. Gemini model names (`gemini-3.1-flash-lite`, `gemini-flash-latest`) come from your spec and were not verified.
+- Real Upstash, Gemini, Meta WhatsApp and Google Sheets calls. The code follows their documented REST formats but has never hit a live account. Gemini model names (`gemini-3.1-flash-lite`, `gemini-flash-lite-latest`) come from your spec and were not verified.
 - The Apps Script (`Code.gs`) as shipped in this repo, in particular the new `onSheetEdit` trigger, `installTrigger`, and the list/batch actions, has not been run in Google. The `/api/sync` route has not been exercised against a real sheet.
 - The UI has not been checked in a real browser or on a physical phone (layout, iframe behaviour, popup handling on iOS Safari).
 - Meta template approval, template parameter formatting against approved templates, and WhatsApp delivery.

@@ -11,7 +11,7 @@ import { getWhatsApp } from "@/lib/whatsapp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 45;
 
 export async function POST(req: Request) {
   const rl = limited(req, "event", 20);

@@ -62,11 +62,11 @@ class GeminiHttpError extends Error {
   }
 }
 
-async function callModel(model: string, i: EscalationInput): Promise<string> {
+async function callModel(model: string, i: EscalationInput, timeoutMs: number): Promise<string> {
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(model)) throw new Error("Invalid model name");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 7000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -94,11 +94,11 @@ async function callModel(model: string, i: EscalationInput): Promise<string> {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isBusy = (e: unknown) => e instanceof GeminiHttpError && (e.status === 503 || e.status === 429);
 
-async function tryModel(model: string, i: EscalationInput) {
+async function tryModel(model: string, i: EscalationInput, timeoutMs: number) {
   let attempt = 0;
   for (;;) {
     try {
-      const text = await callModel(model, i);
+      const text = await callModel(model, i, timeoutMs);
       const parsed = parseGeminiJson(text);
       if (!parsed) throw new Error("Model returned invalid JSON");
       return parsed;
@@ -148,10 +148,12 @@ export async function analyzeEscalation(i: EscalationInput): Promise<EscalationA
   if (env.geminiFallbackModel && env.geminiFallbackModel !== env.geminiModel) {
     models.push(env.geminiFallbackModel);
   }
-  let lastError = "";
-  for (const model of models) {
+  const errors: string[] = [];
+  for (const [idx, model] of models.entries()) {
     try {
-      const r = await tryModel(model, i);
+      // Primary gets more time (it is occasionally slow); the fallback is capped so the whole
+      // escalation stays well inside the route's maxDuration.
+      const r = await tryModel(model, i, idx === 0 ? 9000 : 8000);
       return {
         summary: r.summary,
         urgency: r.urgency,
@@ -161,9 +163,15 @@ export async function analyzeEscalation(i: EscalationInput): Promise<EscalationA
         model,
       };
     } catch (e) {
-      lastError = e instanceof GeminiHttpError ? `${model}: HTTP ${e.status}` : `${model}: ${safeErr(e)}`;
-      log.warn("gemini", `Model failed (${lastError})`);
+      const why =
+        e instanceof GeminiHttpError
+          ? `HTTP ${e.status}`
+          : e instanceof Error && e.name === "AbortError"
+            ? "timed out"
+            : safeErr(e);
+      errors.push(`${model}: ${why}`);
+      log.warn("gemini", `Model failed (${model}: ${why})`);
     }
   }
-  return { ...ruleBasedAnalysis(i), error: `Gemini unavailable (${lastError}), used rule-based summary` };
+  return { ...ruleBasedAnalysis(i), error: `Gemini unavailable (${errors.join("; ")}), used rule-based summary` };
 }

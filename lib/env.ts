@@ -30,7 +30,7 @@ export const env = {
     return clean(process.env.GEMINI_MODEL) || "gemini-3.1-flash-lite";
   },
   get geminiFallbackModel() {
-    return clean(process.env.GEMINI_FALLBACK_MODEL) || "gemini-flash-latest";
+    return clean(process.env.GEMINI_FALLBACK_MODEL) || "gemini-flash-lite-latest";
   },
   get waVersion() {
     return clean(process.env.WHATSAPP_API_VERSION) || "v25.0";
