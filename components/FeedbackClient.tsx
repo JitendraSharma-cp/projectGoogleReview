@@ -75,7 +75,6 @@ export default function FeedbackClient(p: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<null | { founderAlertSent: boolean }>(null);
-  const [linkBusy, setLinkBusy] = useState(false);
 
   const identity = p.fallbackIdentity ? { name: p.name, service: p.service } : {};
 
@@ -88,19 +87,12 @@ export default function FeedbackClient(p: Props) {
     });
   }
 
-  function openGoogle() {
-    if (!placeOk || linkBusy) return;
-    setLinkBusy(true);
-    // Fire-and-forget event (keepalive), then open a NEW tab synchronously so popup blockers allow it.
-    // Never navigate this frame: it can run inside an iframe and Google blocks embedding.
-    postEvent({ type: "google_review_link_opened" })
-      .catch(() => undefined)
-      .finally(() => setLinkBusy(false));
-    window.open(
-      "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(p.placeId),
-      "_blank",
-      "noopener",
-    );
+  // The button is a real link (target=_blank), so popup blockers never stop it and it never
+  // navigates this frame (Google blocks embedding). We only record that the link was opened.
+  const googleUrl = "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(p.placeId);
+
+  function onGoogleClick() {
+    postEvent({ type: "google_review_link_opened" }).catch(() => undefined);
   }
 
   function toggleSimulated(on: boolean) {
@@ -195,9 +187,21 @@ export default function FeedbackClient(p: Props) {
           </div>
         )}
 
-        <button type="button" className="btn-primary min-h-12 w-full text-[15px]" onClick={openGoogle} disabled={!placeOk || linkBusy}>
-          <ExternalLink size={17} aria-hidden /> Write a Google review
-        </button>
+        {placeOk ? (
+          <a
+            href={googleUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onGoogleClick}
+            className="btn-primary min-h-12 w-full text-[15px]"
+          >
+            <ExternalLink size={17} aria-hidden /> Write a Google review
+          </a>
+        ) : (
+          <button type="button" className="btn-primary min-h-12 w-full text-[15px]" disabled>
+            <ExternalLink size={17} aria-hidden /> Write a Google review
+          </button>
+        )}
 
         {!placeOk && (
           <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
