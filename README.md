@@ -1,0 +1,176 @@
+# Client Feedback & Private Escalation Engine
+
+Demo project for **CreatPix Infotech LLP** ([creatpix.com](https://creatpix.com)), a Certified Shopify Partner and web agency in Satellite, Ahmedabad.
+
+After a project is delivered and the invoice is paid, the client gets a WhatsApp link to a mobile page with two equal options:
+
+- **Public Google Review**: opens Google's own review form in a new tab. Every client gets the same link.
+- **Private Leadership Escalation**: the client picks topics and an optional note. Gemini summarises it, the founder gets a WhatsApp alert, and a row is added to Google Sheets.
+
+Stack: Next.js (App Router) + TypeScript + Tailwind CSS + lucide-react. All demo data is fictional.
+
+## Architecture
+
+```
+ Presenter (/demo)                     Client phone (/?projectId=CPX-xxx)
+ ┌──────────────────────┐              ┌──────────────────────────────┐
+ │ Simulator / Tables   │  iframe      │ Card A: Google review link   │
+ │ Integration Status   │─────────────▶│ Card B: Private escalation   │
+ └─────────┬────────────┘              └──────────────┬───────────────┘
+           │ POST /api/trigger, GET /api/state        │ POST /api/event
+           ▼                                          ▼
+ ┌────────────────────────────────────────────────────────────────────┐
+ │ Next.js route handlers (Node runtime, zod validation, rate limits) │
+ └───┬───────────────┬───────────────────┬───────────────────┬────────┘
+     ▼               ▼                   ▼                   ▼
+ Upstash Redis   Google Sheets       Gemini REST        WhatsApp Cloud API
+ (else memory)   (Apps Script)       (escalations only) (Meta)
+```
+
+Redis, Sheets, Gemini and WhatsApp are independent. If one is missing or fails, a warning is logged (never a secret), it shows amber in the **Integration Status** panel on `/demo`, and the flow continues.
+
+### Statuses
+
+`Pending` → `Paid` → `WhatsApp Link Sent` → `Review Link Opened` | `Issue Escalated`
+
+The lifecycle status is stored in the `Invoice_Status` column of `1_Client_Deliveries`. **"Review Link Opened" only means the client opened the Google link.** Google does not tell us whether a review was posted.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000/demo`. With **no env vars** the app runs in Demo Mode:
+
+| Works in Demo Mode (no keys) | Needs credentials |
+|---|---|
+| Both pages, simulator, countdown, WhatsApp-style preview bubble | Real WhatsApp delivery (Meta token + phone number ID) |
+| Private escalation with rule-based urgency, summary and reply | Gemini summaries (`GEMINI_API_KEY`) |
+| Red escalation cards, status table, Reset Demo | Rows in Google Sheets (Apps Script URL + secret) |
+| In-memory state (one server instance) | State shared across Vercel instances / surviving cold starts (Upstash) |
+| "Simulate Completed Google Review" toggle | Real Google review link (`NEXT_PUBLIC_GOOGLE_PLACE_ID`) |
+
+Copy `.env.example` to `.env.local` and fill in only what you want. Restart `npm run dev` after changes.
+
+## Getting each credential
+
+### Gemini
+1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and create an API key.
+2. Set `GEMINI_API_KEY`. Optionally set `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) and `GEMINI_FALLBACK_MODEL` (default `gemini-flash-latest`). Model names change over time; check the current list in AI Studio if you get HTTP 404 in the panel.
+3. The key is sent in the `x-goog-api-key` header, never in a URL. On 503/429 the app retries once after 1s, then tries the fallback model, then uses the rule-based fallback.
+
+### Meta WhatsApp Cloud API
+1. In [Meta for Developers](https://developers.facebook.com/) create an app, add the **WhatsApp** product, and open **API Setup**.
+2. Copy the **Phone number ID** into `WHATSAPP_PHONE_NUMBER_ID`. Generate a token and put it in `WHATSAPP_ACCESS_TOKEN`. The temporary token expires in about 24 hours; use a System User token for anything longer.
+3. Under **To**, add and verify every recipient number (yours, the founder's, each demo client). Numbers use the form `91XXXXXXXXXX`, no `+`.
+4. Set `FOUNDER_WHATSAPP_NUMBER` to the founder's number in the same format.
+5. **Templates (optional):** create two `en_US` templates, then put their names in the env vars.
+   - `WA_TEMPLATE_CLIENT_LINK` body: `Hi {{1}}, thank you for partnering with CreatPix on your {{2}}. You can share your feedback here: {{3}}`
+   - `WA_TEMPLATE_FOUNDER_ALERT` body: `Private escalation from {{1}} ({{2}}). Urgency: {{3}}. Summary: {{4}} Suggested reply: {{5}}`
+6. **If a template variable is empty**, the app sends free-form text. That only delivers **inside the 24-hour window after the recipient has messaged your business number**. The Integration Status panel says so.
+
+Error codes are translated to plain language: 100 (token and phone number ID mismatch), 190 (token expired), 131030 (recipient not in allowed list), 131047 (24-hour window closed), 132001 (template not found).
+
+### Google Sheets (Apps Script)
+1. Create a new Google Sheet.
+2. For each CSV in [google-sheet-templates/](google-sheet-templates/): create a tab named exactly `1_Client_Deliveries` / `2_Private_Escalations`, then **File > Import > Upload**, choose the CSV, import location **Replace current sheet**.
+3. **Extensions > Apps Script**. Replace the contents with [Code.gs](google-sheet-templates/apps-script/Code.gs).
+4. Make up a long random string. Paste it into `SHARED_SECRET` at the top of `Code.gs`, and set the **same value** as `WEBHOOK_SECRET` in the app env.
+5. **Deploy > New deployment > Web app**. Execute as: **Me**. Who has access: **Anyone**. Click Deploy.
+6. Google shows an "unverified app" prompt: **Authorize access** > choose your account > **Advanced** > **Go to (project) (unsafe)** > **Allow**. This is your own script.
+7. Copy the **/exec** URL into `GOOGLE_SHEETS_WEBAPP_URL`.
+8. **After any edit to Code.gs:** Deploy > Manage deployments > pencil icon > Version: **New version** > Deploy. Saving alone does not update the live URL.
+
+Apps Script cannot read custom headers, so the app sends the secret inside the JSON body. If the secret is missing or wrong, the script returns `Unauthorized` and the panel turns amber.
+
+### Upstash Redis
+1. Create a free Redis database at [upstash.com](https://upstash.com/).
+2. Copy the REST URL and REST token into `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. If you add Upstash through the Vercel Marketplace, `KV_REST_API_URL` / `KV_REST_API_TOKEN` are accepted too.
+
+### Google Place ID
+1. Open the [Place ID Finder](https://developers.google.com/maps/documentation/places/web-service/place-id), search for your business, and copy the ID (starts with `ChIJ`).
+2. Set `NEXT_PUBLIC_GOOGLE_PLACE_ID`. The button then opens `https://search.google.com/local/writereview?placeid=<ID>` in a new tab. There is no default ID.
+
+## Deploy to Vercel
+
+1. Push this folder to a GitHub repo (`.env*` files are git-ignored).
+2. On [vercel.com](https://vercel.com), **Add New > Project** and import the repo.
+3. Under **Environment Variables**, add the variables you want from `.env.example`.
+4. Deploy once to get your URL, then set `APP_URL` to it (for example `https://your-app.vercel.app`, no trailing slash) and **redeploy**. WhatsApp links use `APP_URL`.
+5. Add Upstash Redis for a deployed demo. Without it, state lives in each serverless instance and can look inconsistent between requests.
+
+`NEXT_PUBLIC_*` values are inlined at build time. Redeploy after changing them.
+
+## Day-before-demo checklist
+
+- [ ] Refresh the WhatsApp access token (temporary tokens last about 24 hours).
+- [ ] Verify every recipient number is in the allowed list (including the founder's).
+- [ ] If templates are not approved: have **each phone send "Hi" to the business number** on the demo day so the 24-hour window is open.
+- [ ] Test the full flow on the **deployed URL**, not just localhost.
+- [ ] Check the Integration Status panel is green where you expect it.
+- [ ] Put the real Place ID in and confirm the Google tab opens (do not post a test review).
+- [ ] Click **Reset Demo** right before presenting.
+- [ ] Record a backup video of a full run.
+- [ ] Keep a phone hotspot ready in case venue Wi-Fi fails.
+
+## Demo script
+
+1. Open `/demo`. Point at the Integration Status panel (green = real, amber = simulated).
+2. In the simulator, add a client with your own WhatsApp number, or pick a seeded row. Click **Mark Invoice Paid**.
+3. Watch the countdown (default 5s). The status becomes **WhatsApp Link Sent** and the WhatsApp-style bubble appears. If WhatsApp is configured, the real message lands on the phone.
+4. Hand over the phone (or use the iframe). Show the two equal cards: public Google review, private escalation.
+5. Tap **Faced an Issue?**, pick one or two chips, add a short note, **Send Privately to Leadership**.
+6. The founder's phone gets the WhatsApp alert with urgency, summary and suggested first reply. On `/demo` the red escalation card appears with the same details.
+7. Show the new row in `2_Private_Escalations` in Google Sheets.
+8. Mention that the public option is always available to every client, with the same link.
+
+## Policy notes
+
+Check **Google's current review policies** before using this with real clients. Policies change and this README is not legal advice. The design intentionally:
+
+- shows the public Google option and the private option **side by side with equal prominence**; every client gets the same Google link (no review gating);
+- offers **no incentives** and provides **no pre-written or AI-generated review text**, with neutral open-ended prompts;
+- uses Gemini **only on the private escalation path**, never for public review text;
+- labels "Review Link Opened" honestly, since Google does not confirm posted reviews.
+
+The "Simulate Completed Google Review" toggle only appears when no Place ID is set and is labelled demo only.
+
+## Production hardening
+
+This is a demo. Before real use:
+
+- Replace `?projectId=CPX-204` with **opaque, signed project IDs** (guessable IDs let anyone open another client's page).
+- Add **authentication** to `/demo`, `/api/state`, `/api/trigger` and `/api/reset`. They are open, only rate-limited per IP in memory (per instance).
+- `/api/state` masks phone numbers, but it still exposes client names and escalation text to anyone with the URL.
+- Use **approved WhatsApp templates** and get **client opt-in** before messaging.
+- Redis state is one JSON blob with last-write-wins. Use a real database for concurrent use.
+- Vercel **Hobby is for non-commercial use**; use Pro for a commercial deployment.
+- Rotate keys regularly. Secrets are server-side only and redacted from logs, but review your logging setup.
+
+## n8n reference workflows (optional, not used by the app)
+
+[n8n-workflows/](n8n-workflows/) has two importable examples:
+
+- `1_creatpix_sheet_to_whatsapp.json`: Sheets Trigger on `Invoice_Status = Paid`, Wait node (10s demo / 2h production), WhatsApp send, Sheets update.
+- `2_creatpix_feedback_webhook.json`: Webhook, Sheets update, IF `private_escalation`, Gemini HTTP node, WhatsApp founder alert.
+
+Caveats: the Sheets Trigger **polls (about 1 minute minimum)**; credentials, spreadsheet IDs, phone number IDs, template names and fields need adjusting after import; **these files are untested against live accounts**. The app has no n8n variables and does not call them.
+
+## What was and wasn't tested
+
+**Tested (locally, Demo Mode, production build):**
+- `npm install && npm run build` completes with no type errors.
+- `/api/state`, `/api/trigger` (create, mark paid, send link), `/api/event` (link opened, private escalation), `/api/reset` behave correctly via curl, including zod rejection of a bad phone number, chip whitelisting, empty-escalation rejection, and per-IP rate limiting (429).
+- With nothing configured, WhatsApp, Gemini, Sheets and Redis all degrade to amber without breaking the flow; the rule-based fallback produced the summary, urgency and reply.
+- `/` and `/demo` return 200 and `/` renders the greeting and the "Google Place ID not configured" warning.
+- Both n8n JSON files parse as valid JSON.
+
+**Not tested (needs your credentials or a real browser/device):**
+- Real Upstash, Gemini, Meta WhatsApp and Google Sheets calls. The code follows their documented REST formats but has never hit a live account. Gemini model names (`gemini-3.1-flash-lite`, `gemini-flash-latest`) come from your spec and were not verified.
+- The Apps Script (`Code.gs`) has not been run in Google.
+- The UI has not been checked in a real browser or on a physical phone (layout, iframe behaviour, popup handling on iOS Safari).
+- Meta template approval, template parameter formatting against approved templates, and WhatsApp delivery.
+- The n8n workflows.
+- Behaviour across multiple Vercel instances.

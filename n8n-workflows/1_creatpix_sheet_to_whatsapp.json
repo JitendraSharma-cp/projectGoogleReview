@@ -1,0 +1,113 @@
+{
+  "name": "CreatPix 1 - Sheet to WhatsApp (reference, untested)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": { "item": [{ "mode": "everyMinute" }] },
+        "documentId": { "__rl": true, "value": "REPLACE_WITH_SPREADSHEET_ID", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "1_Client_Deliveries", "mode": "name" },
+        "event": "rowUpdate"
+      },
+      "id": "a1111111-0000-4000-8000-000000000001",
+      "name": "Sheets Trigger (polls ~1 min)",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "credentials": { "googleSheetsTriggerOAuth2Api": { "id": "REPLACE", "name": "Google Sheets Trigger account" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.Invoice_Status }}",
+              "rightValue": "Paid",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1111111-0000-4000-8000-000000000002",
+      "name": "Invoice_Status = Paid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": { "amount": 10, "unit": "seconds" },
+      "id": "a1111111-0000-4000-8000-000000000003",
+      "name": "Wait (10s demo / use 2 hours in production)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [480, -80],
+      "webhookId": "creatpix-wait-1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v25.0/REPLACE_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Sheets Trigger (polls ~1 min)').item.json.WhatsApp_Number, type: 'template', template: { name: 'REPLACE_CLIENT_LINK_TEMPLATE', language: { code: 'en_US' }, components: [{ type: 'body', parameters: [ { type: 'text', text: $('Sheets Trigger (polls ~1 min)').item.json.Client_Name }, { type: 'text', text: $('Sheets Trigger (polls ~1 min)').item.json.Service_Delivered }, { type: 'text', text: $('Sheets Trigger (polls ~1 min)').item.json.Feedback_Link } ] }] } }) }}",
+        "options": {}
+      },
+      "id": "a1111111-0000-4000-8000-000000000004",
+      "name": "WhatsApp Cloud API - client link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, -80],
+      "credentials": { "httpHeaderAuth": { "id": "REPLACE", "name": "WhatsApp Bearer (Authorization: Bearer <token>)" } }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "value": "REPLACE_WITH_SPREADSHEET_ID", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "1_Client_Deliveries", "mode": "name" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Project_ID": "={{ $('Sheets Trigger (polls ~1 min)').item.json.Project_ID }}",
+            "Invoice_Status": "WhatsApp Link Sent",
+            "Status_Updated_At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": ["Project_ID"],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a1111111-0000-4000-8000-000000000005",
+      "name": "Sheets - set WhatsApp Link Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [960, -80],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "REPLACE", "name": "Google Sheets account" } }
+    },
+    {
+      "parameters": {
+        "content": "REFERENCE ONLY. Not used by the Next.js app. Untested against live accounts.\n- Sheets Trigger polls (about 1 minute minimum).\n- Replace spreadsheet ID, phone number ID, template name and credentials after import.\n- Free-form text only works inside the 24h window; template needs approval.\n- Wait: 10s for demos, 2 hours in production.",
+        "height": 200,
+        "width": 420
+      },
+      "id": "a1111111-0000-4000-8000-000000000006",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -260]
+    }
+  ],
+  "connections": {
+    "Sheets Trigger (polls ~1 min)": { "main": [[{ "node": "Invoice_Status = Paid?", "type": "main", "index": 0 }]] },
+    "Invoice_Status = Paid?": { "main": [[{ "node": "Wait (10s demo / use 2 hours in production)", "type": "main", "index": 0 }], []] },
+    "Wait (10s demo / use 2 hours in production)": { "main": [[{ "node": "WhatsApp Cloud API - client link", "type": "main", "index": 0 }]] },
+    "WhatsApp Cloud API - client link": { "main": [[{ "node": "Sheets - set WhatsApp Link Sent", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false,
+  "pinData": {}
+}
