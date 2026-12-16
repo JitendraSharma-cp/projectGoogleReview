@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { appUrlFor, googleReviewUrl, log, safeErr } from "@/lib/env";
+import { cleanProjectId } from "@/lib/ids";
 import { findClient, noteSheets } from "@/lib/ops";
 import { rateLimit } from "@/lib/ratelimit";
 import { upsertClientRow } from "@/lib/sheets";
@@ -29,8 +30,10 @@ function redirect(to: string) {
  * "Review Link Opened" does not mean a review was posted: Google does not tell us that.
  */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { id } = await ctx.params;
-  if (!ID_RE.test(id)) return redirect(appUrlFor(req));
+  const id = cleanProjectId((await ctx.params).id);
+  // No usable project ID (for example a template saved without its variable): we cannot record the
+  // tap, but the Google page is the same for everyone, so still send the person there.
+  if (!ID_RE.test(id)) return redirect(googleReviewUrl() ?? appUrlFor(req));
   const to = target(req, id);
 
   const ua = req.headers.get("user-agent") ?? "";
@@ -60,6 +63,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
 /** Scanners often send HEAD first: redirect, record nothing. */
 export async function HEAD(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { id } = await ctx.params;
-  return redirect(ID_RE.test(id) ? target(req, id) : appUrlFor(req));
+  const id = cleanProjectId((await ctx.params).id);
+  return redirect(ID_RE.test(id) ? target(req, id) : googleReviewUrl() ?? appUrlFor(req));
 }

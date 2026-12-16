@@ -2,6 +2,7 @@ import { Link2Off } from "lucide-react";
 import FeedbackClient from "@/components/FeedbackClient";
 import Logo from "@/components/Logo";
 import NotReady from "@/components/NotReady";
+import { cleanProjectId } from "@/lib/ids";
 import { loadState } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function PrivatePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<SP>;
 }) {
-  const { id } = await params;
+  const id = cleanProjectId((await params).id);
   const sp = await searchParams;
   const embed = (Array.isArray(sp.embed) ? sp.embed[0] : sp.embed) === "1";
   const companyName = process.env.NEXT_PUBLIC_COMPANY_NAME || "CreatPix Infotech";
