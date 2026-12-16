@@ -1,7 +1,7 @@
 import { json, limited, parseBody } from "@/lib/api";
 import { log, safeErr } from "@/lib/env";
 import { analyzeEscalation } from "@/lib/gemini";
-import { ensureClient, noteSheets, noteWa } from "@/lib/ops";
+import { findClient, noteSheets, noteWa } from "@/lib/ops";
 import { cleanChips, cleanText } from "@/lib/sanitize";
 import { appendEscalationRow, upsertClientRow } from "@/lib/sheets";
 import { mutate } from "@/lib/store";
@@ -21,29 +21,18 @@ export async function POST(req: Request) {
   const ev = body.data;
 
   try {
-    if (ev.type === "google_review_link_opened" || ev.type === "google_review_simulated_complete") {
-      const client = await mutate((s) => {
-        const c = ensureClient(s, ev.projectId, ev.name, ev.service, req);
-        if (ev.type === "google_review_simulated_complete") c.reviewSimulated = true;
-        if (c.status === "Pending" || c.status === "Paid" || c.status === "WhatsApp Link Sent") {
-          c.status = "Review Link Opened";
-        }
-        c.updatedAt = new Date().toISOString();
-        return { ...c };
-      });
-      const sh = await upsertClientRow(client);
-      await mutate((s) => noteSheets(s, sh));
-      return json({ ok: true });
-    }
-
-    // ---- private_escalation ----
+    // ---- private_escalation (the private form is the only caller) ----
     const chips = cleanChips(ev.chips);
     const note = cleanText(ev.note, 300);
     if (!chips.length && !note) {
       return json({ ok: false, error: "Please select at least one topic or add a note." }, 400);
     }
 
-    const base = await mutate((s) => ({ ...ensureClient(s, ev.projectId, ev.name, ev.service, req) }));
+    const base = await mutate((s) => {
+      const c = findClient(s, ev.projectId);
+      return c ? { ...c } : null;
+    });
+    if (!base) return json({ ok: false, error: "This link is not valid." }, 404);
 
     // Step 1: Gemini (never throws; falls back to rule-based)
     const ai = await analyzeEscalation({ clientName: base.name, service: base.service, chips, note });
@@ -85,9 +74,11 @@ export async function POST(req: Request) {
     const [escR, saveR] = await Promise.allSettled([
       appendEscalationRow(record),
       mutate((s) => {
-        const c = ensureClient(s, base.projectId, base.name, base.service, req);
-        c.status = "Issue Escalated";
-        c.updatedAt = escalatedClient.updatedAt;
+        const c = findClient(s, base.projectId);
+        if (c) {
+          c.status = "Issue Escalated";
+          c.updatedAt = escalatedClient.updatedAt;
+        }
         noteWa(s, waRes);
         noteSheets(s, rowRes);
         s.runtime.gemini = {

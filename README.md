@@ -7,17 +7,16 @@ After a project is delivered and the invoice is paid, a client who has **opted i
 - **Write a Google review**: opens Google's own review form in a new tab. Every client gets the same Google page. The button goes through `/r/<projectId>`, which records "Review Link Opened" and redirects.
 - **Tell us privately**: opens `/p/<projectId>`, a page that only holds the private form. The client picks topics and an optional note. Gemini summarises it, the founder gets a WhatsApp alert, and a row is added to Google Sheets.
 
-(`/?projectId=...` still shows both options on one page. It is used by the older single-link template, see below.)
 
 Stack: Next.js (App Router) + TypeScript + Tailwind CSS + lucide-react. All demo data is fictional.
 
 ## Architecture
 
 ```
- Presenter (/demo)                     Client phone (/?projectId=CPX-xxx)
+ Presenter (/demo)                     Client phone (/p/CPX-xxx)
  ┌──────────────────────┐              ┌──────────────────────────────┐
- │ Simulator / Tables   │  iframe      │ Card A: Google review link   │
- │ Integration Status   │─────────────▶│ Card B: Private escalation   │
+ │ Simulator / Tables   │  iframe      │ Private form only            │
+ │ Integration Status   │─────────────▶│ (Google button: /r/CPX-xxx)  │
  └─────────┬────────────┘              └──────────────┬───────────────┘
            │ POST /api/trigger, GET /api/state        │ POST /api/event
            ▼                                          ▼
@@ -52,11 +51,11 @@ Open `http://localhost:3000/demo`. With **no env vars** the app runs in Demo Mod
 
 | Works in Demo Mode (no keys) | Needs credentials |
 |---|---|
-| Both pages, simulator, countdown, WhatsApp-style preview bubble | Real WhatsApp delivery (Meta token + phone number ID) |
+| Private form page, simulator, countdown, WhatsApp-style preview with both buttons | Real WhatsApp delivery (Meta token + phone number ID) |
 | Private escalation with rule-based urgency, summary and reply | Gemini summaries (`GEMINI_API_KEY`) |
 | Red escalation cards, status table, Reset Demo | Rows in Google Sheets (Apps Script URL + secret) |
 | In-memory state (one server instance) | State shared across Vercel instances / surviving cold starts (Upstash) |
-| "Simulate Completed Google Review" toggle | Real Google review link (`NEXT_PUBLIC_GOOGLE_PLACE_ID`) |
+| Google button shows a "not configured" message | Real Google review link (`NEXT_PUBLIC_GOOGLE_PLACE_ID`) |
 
 Copy `.env.example` to `.env.local` and fill in only what you want. Restart `npm run dev` after changes.
 
@@ -73,8 +72,7 @@ Copy `.env.example` to `.env.local` and fill in only what you want. Restart `npm
 3. Under **To**, add and verify every recipient number (yours, the founder's, each demo client). Numbers use the form `91XXXXXXXXXX`, no `+`.
 4. Set `FOUNDER_WHATSAPP_NUMBER` to the founder's number in the same format.
 5. **Templates (optional):** create the templates, then put their names in the env vars.
-   - `WA_TEMPLATE_CLIENT_BUTTONS` (the two-button message, recommended). Category Utility > Default. Body: `Hi {{1}}, thank you for working with CreatPix on your {{2}}. We would value your feedback. Choose whichever you prefer.` Two **Visit website** buttons, both **Dynamic URL**: `Write a Google review` = `https://<your-app>/r/{{1}}` and `Tell us privately` = `https://<your-app>/p/{{1}}`. The app fills each button's `{{1}}` with the project ID (for example `CPX-204`). Meta only allows the variable at the end of a button URL.
-   - `WA_TEMPLATE_CLIENT_LINK` (older single-link message, used only while the buttons template is not set) body: `Hi {{1}}, thank you for partnering with CreatPix on your {{2}}. You can share your feedback here: {{3}}`
+   - `WA_TEMPLATE_CLIENT_BUTTONS` (the two-button message, recommended). Category Utility > Default. Body: `Hi {{1}}, thank you for working with CreatPix on your {{2}}. We would value your feedback. Choose whichever you prefer.` Two **Visit website** buttons, both **Dynamic URL**. In the Website URL box type only the start of the address: `https://<your-app>/r/` for `Write a Google review` and `https://<your-app>/p/` for `Tell us privately`. Do **not** type `{{1}}` yourself: Meta shows a grey `{{1}}` badge after the box and adds the variable itself (typing it produces `%7B%7B1%7D%7D` in the URL). Sample URLs: `https://<your-app>/r/CPX-204` and `https://<your-app>/p/CPX-204`. The app fills each button's variable with the project ID. If a template was saved with the encoded text anyway, the app strips it from the ID, so the links still work.
    - `WA_TEMPLATE_FOUNDER_ALERT` body: `Private escalation from {{1}} ({{2}}). Urgency: {{3}}. Summary: {{4}} Suggested reply: {{5}}`
 6. **If no client template is set**, the app sends free-form text with both links as equal plain links.
    **If a template variable is empty**, the app sends free-form text. That only delivers **inside the 24-hour window after the recipient has messaged your business number**. The Integration Status panel says so.
@@ -164,13 +162,12 @@ Check **Google's current review policies** before using this with real clients. 
 - uses Gemini **only on the private escalation path**, never for public review text;
 - labels "Review Link Opened" honestly, since Google does not confirm posted reviews.
 
-The "Simulate Completed Google Review" toggle only appears when no Place ID is set and is labelled demo only.
 
 ## Production hardening
 
 This is a demo. Before real use:
 
-- Replace `?projectId=CPX-204` with **opaque, signed project IDs** (guessable IDs let anyone open another client's page).
+- Replace the project IDs in `/p/CPX-204` and `/r/CPX-204` with **opaque, signed project IDs** (guessable IDs let anyone open another client's page).
 - Add **authentication** to `/demo`, `/api/state`, `/api/trigger` and `/api/reset`. They are open, only rate-limited per IP in memory (per instance).
 - `/api/state` masks phone numbers, but it still exposes client names and escalation text to anyone with the URL.
 - Use **approved WhatsApp templates** and get **client opt-in** before messaging.
@@ -191,9 +188,9 @@ Caveats: the Sheets Trigger **polls (about 1 minute minimum)**; credentials, spr
 
 **Tested (locally, Demo Mode, production build):**
 - `npm install && npm run build` completes with no type errors.
-- `/api/state`, `/api/trigger` (create, mark paid, send link), `/api/event` (link opened, private escalation), `/api/reset` behave correctly via curl, including zod rejection of a bad phone number, chip whitelisting, empty-escalation rejection, and per-IP rate limiting (429).
+- `/api/state`, `/api/trigger` (create, mark paid, send link), `/api/event` (private escalation), `/api/reset` behave correctly via curl, including zod rejection of a bad phone number, chip whitelisting, empty-escalation rejection, and per-IP rate limiting (429).
 - With nothing configured, WhatsApp, Gemini, Sheets and Redis all degrade to amber without breaking the flow; the rule-based fallback produced the summary, urgency and reply.
-- `/` and `/demo` return 200 and `/` renders the greeting and the "Google Place ID not configured" warning.
+- `/demo` returns 200, and `/` redirects to the private form (`/p/<id>`).
 - `/api/sheet-hook` (with all real credentials blanked): rejects a wrong secret (401) and a bad project id (400); creates a client; sends the link only on Pending/new to Paid; ignores a stale status when only another cell was edited; accepts a deliberate downgrade.
 - The sheet merge logic (`lib/sync.ts`) in an isolated unit run: newer timestamp wins, invalid rows/phones/statuses are handled, escalations import with whitelisted chips, a second run changes nothing.
 - The two-button flow (blanked credentials, dummy Place ID): `/r/<id>` returns 302 to the same Google URL for every id, records "Review Link Opened" only for a real browser GET (not HEAD or a bot user agent), still redirects for an unknown id, and sends a missing or malformed id to the same Google page without recording it; `/p/<id>` shows the private form only, "not open yet" for Pending/Paid, and "not valid" for an unknown id; sending is blocked (409) for a client without opt-in; the sheet hook honours `WhatsApp_Opt_In` (no send without it, send when it becomes Yes on a Paid row, a No stops sends).

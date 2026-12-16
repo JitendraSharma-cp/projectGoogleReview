@@ -1,7 +1,7 @@
 import { Link2Off } from "lucide-react";
-import FeedbackClient from "@/components/FeedbackClient";
 import Logo from "@/components/Logo";
 import NotReady from "@/components/NotReady";
+import PrivateForm from "@/components/PrivateForm";
 import { cleanProjectId } from "@/lib/ids";
 import { loadState } from "@/lib/store";
 
@@ -54,15 +54,12 @@ export default async function PrivatePage({
       ) : client.status === "Pending" || client.status === "Paid" ? (
         <NotReady companyName={companyName} embed={embed} />
       ) : (
-        <FeedbackClient
-          mode="private"
+        <PrivateForm
           name={client.name}
           service={client.service}
           projectId={projectId}
-          placeId=""
           companyName={companyName}
           companyUrl={process.env.NEXT_PUBLIC_COMPANY_URL || "https://creatpix.com"}
-          fallbackIdentity={false}
         />
       )}
     </main>

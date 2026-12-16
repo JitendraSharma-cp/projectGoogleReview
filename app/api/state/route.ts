@@ -1,5 +1,5 @@
 import { json, limited } from "@/lib/api";
-import { appUrlFor, clientFlow, env } from "@/lib/env";
+import { appUrlFor, env } from "@/lib/env";
 import { integrationStatus } from "@/lib/integrations";
 import { toPublicClient, toPublicEscalation } from "@/lib/ops";
 import { loadState } from "@/lib/store";
@@ -23,7 +23,6 @@ export async function GET(req: Request) {
     ok: true,
     demoMode,
     appUrl: appUrlFor(req),
-    clientFlow: clientFlow(),
     clients: state.clients.map(toPublicClient),
     escalations: [...state.escalations].reverse().map(toPublicEscalation),
     integrations,

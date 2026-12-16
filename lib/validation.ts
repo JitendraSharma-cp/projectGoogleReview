@@ -22,23 +22,13 @@ export const triggerSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send_link"), projectId: projectIdSchema }),
 ]);
 
-const eventBase = {
+/** Sent by the private form page. (The Google button never calls the API: /r/<id> records the tap.) */
+export const eventSchema = z.object({
+  type: z.literal("private_escalation"),
   projectId: projectIdSchema,
-  // Demo-only fallbacks for direct opens where no stored record exists.
-  name: z.string().max(80).optional(),
-  service: z.string().max(80).optional(),
-};
-
-export const eventSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("google_review_link_opened"), ...eventBase }),
-  z.object({ type: z.literal("google_review_simulated_complete"), ...eventBase }),
-  z.object({
-    type: z.literal("private_escalation"),
-    ...eventBase,
-    chips: z.array(z.string().max(60)).max(10).default([]),
-    note: z.string().max(2000).optional().default(""),
-  }),
-]);
+  chips: z.array(z.string().max(60)).max(10).default([]),
+  note: z.string().max(2000).optional().default(""),
+});
 
 export const emptyBodySchema = z.object({}).passthrough();
 

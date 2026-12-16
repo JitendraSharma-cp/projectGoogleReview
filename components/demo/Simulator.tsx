@@ -3,23 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCheck, ExternalLink, Loader2, Lock, Plus, Send, Timer, X } from "lucide-react";
 import { SERVICES, type PublicClient } from "@/lib/types";
-import { BUTTON_LABELS, clientButtonsBody, clientLinkMessage } from "@/lib/messages";
+import { BUTTON_LABELS, clientButtonsBody } from "@/lib/messages";
 import { StatusBadge } from "./badges";
 
 interface Props {
   clients: PublicClient[];
   delaySeconds: number;
   appUrl: string;
-  clientFlow: "buttons" | "link";
   selectedId: string | null;
   onSelect: (id: string) => void;
   onChanged: () => void;
 }
 
 interface Preview {
-  flow: "buttons" | "link";
   text: string;
-  link: string;
   reviewLink: string;
   privateLink: string;
   whatsappSent: boolean;
@@ -49,7 +46,7 @@ async function api(body: unknown) {
   return { ok: res.ok && data?.ok, data };
 }
 
-export default function Simulator({ clients, delaySeconds, appUrl, clientFlow, selectedId, onSelect, onChanged }: Props) {
+export default function Simulator({ clients, delaySeconds, appUrl, selectedId, onSelect, onChanged }: Props) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("91");
   const [service, setService] = useState<string>(SERVICES[0]);
@@ -73,9 +70,7 @@ export default function Simulator({ clients, delaySeconds, appUrl, clientFlow, s
         setPreviews((p) => ({
           ...p,
           [projectId]: {
-            flow: r.data.preview.flow,
             text: r.data.preview.text,
-            link: r.data.preview.link,
             reviewLink: r.data.preview.reviewLink,
             privateLink: r.data.preview.privateLink,
             whatsappSent: r.data.whatsappSent,
@@ -159,16 +154,7 @@ export default function Simulator({ clients, delaySeconds, appUrl, clientFlow, s
     ? previews[selected.projectId] ??
       (["WhatsApp Link Sent", "Review Link Opened", "Issue Escalated"].includes(selected.status)
         ? {
-            flow: clientFlow,
-            text:
-              clientFlow === "buttons"
-                ? clientButtonsBody({ name: selected.name, service: selected.service })
-                : clientLinkMessage({
-                    name: selected.name,
-                    service: selected.service,
-                    link: selected.feedbackLink || `${appUrl}/?projectId=${selected.projectId}`,
-                  }),
-            link: selected.feedbackLink || `${appUrl}/?projectId=${selected.projectId}`,
+            text: clientButtonsBody({ name: selected.name, service: selected.service }),
             reviewLink: `${appUrl}/r/${selected.projectId}`,
             privateLink: `${appUrl}/p/${selected.projectId}`,
             whatsappSent: Boolean(selected.waSent),
@@ -329,41 +315,30 @@ export default function Simulator({ clients, delaySeconds, appUrl, clientFlow, s
           <div className="bg-[#e7ded5] p-3">
             <div className="max-w-[92%]">
               <div className="rounded-xl rounded-tl-sm bg-white p-3 text-sm text-slate-900 shadow-sm">
-                {preview.flow === "buttons" ? (
-                  <p className="whitespace-pre-wrap break-words">{preview.text}</p>
-                ) : (
-                  <p className="whitespace-pre-wrap break-words">
-                    {preview.text.replace(preview.link, "").trimEnd()}{" "}
-                    <a href={preview.link} target="_blank" rel="noopener noreferrer" className="break-all text-sky-700 underline">
-                      {preview.link}
-                    </a>
-                  </p>
-                )}
+                <p className="whitespace-pre-wrap break-words">{preview.text}</p>
                 <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
                   now <CheckCheck size={12} className={preview.whatsappSent ? "text-sky-500" : ""} aria-hidden />
                 </p>
               </div>
-              {preview.flow === "buttons" && (
-                <div className="mt-1 space-y-1">
-                  {/* Both buttons use identical styling: neither is favoured. */}
-                  <a
-                    href={samePath(preview.reviewLink)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-sm font-medium text-sky-700 shadow-sm"
-                  >
-                    <ExternalLink size={14} aria-hidden /> {BUTTON_LABELS.review}
-                  </a>
-                  <a
-                    href={samePath(preview.privateLink)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-sm font-medium text-sky-700 shadow-sm"
-                  >
-                    <Lock size={14} aria-hidden /> {BUTTON_LABELS.private}
-                  </a>
-                </div>
-              )}
+              <div className="mt-1 space-y-1">
+                {/* Both buttons use identical styling: neither is favoured. */}
+                <a
+                  href={samePath(preview.reviewLink)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-sm font-medium text-sky-700 shadow-sm"
+                >
+                  <ExternalLink size={14} aria-hidden /> {BUTTON_LABELS.review}
+                </a>
+                <a
+                  href={samePath(preview.privateLink)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-sm font-medium text-sky-700 shadow-sm"
+                >
+                  <Lock size={14} aria-hidden /> {BUTTON_LABELS.private}
+                </a>
+              </div>
             </div>
           </div>
           <p className={`px-3 py-2 text-xs ${preview.whatsappSent ? "bg-emerald-50 text-emerald-900" : "bg-slate-50 text-slate-700"}`}>

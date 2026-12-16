@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import Logo from "../Logo";
-import TopNav from "../TopNav";
 import type { IntegrationStatusItem, PublicClient, PublicEscalation } from "@/lib/types";
 import IntegrationPanel from "./IntegrationPanel";
 import PhoneFrame from "./PhoneFrame";
@@ -14,7 +13,6 @@ interface StateResponse {
   ok: boolean;
   demoMode: boolean;
   appUrl: string;
-  clientFlow: "buttons" | "link";
   clients: PublicClient[];
   escalations: PublicEscalation[];
   integrations: IntegrationStatusItem[];
@@ -110,13 +108,8 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
   }
 
   const selected = data?.clients.find((c) => c.projectId === selectedId);
-  const flow = data?.clientFlow ?? "buttons";
-  // Buttons flow: the page behind "Tell us privately" is the private form only.
-  const phoneSrc = selected
-    ? flow === "buttons"
-      ? `/p/${encodeURIComponent(selected.projectId)}?embed=1`
-      : `/?projectId=${encodeURIComponent(selected.projectId)}&embed=1`
-    : null;
+  // The page behind the "Tell us privately" button: the private form only.
+  const phoneSrc = selected ? `/p/${encodeURIComponent(selected.projectId)}?embed=1` : null;
 
   return (
     <div className="flex flex-col gap-4 xl:h-[calc(100vh-2.5rem)]">
@@ -128,7 +121,6 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
             <p className="text-xs text-slate-500">CreatPix Infotech · demo data is fictional</p>
           </div>
         </div>
-        <TopNav active="demo" />
         <div className="flex items-center gap-2">
           {offline && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Reconnecting...</span>}
           <button type="button" onClick={() => void syncSheet(false)} disabled={syncing} className="btn-quiet btn-sm" title="Pull from and push to the Google Sheet">
@@ -159,14 +151,13 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
             clients={data.clients}
             delaySeconds={delaySeconds}
             appUrl={data.appUrl}
-            clientFlow={flow}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onChanged={refresh}
           />
           </div>
           <div className="min-h-0 xl:h-full">
-            <PhoneFrame caption={flow === "buttons" ? "Page opened by \u201cTell us privately\u201d" : "What the client sees"} src={phoneSrc} reloadKey={reloadKey + (selected?.status === "Pending" || selected?.status === "Paid" ? 0 : 1000)} />
+            <PhoneFrame src={phoneSrc} reloadKey={reloadKey + (selected?.status === "Pending" || selected?.status === "Paid" ? 0 : 1000)} />
           </div>
           <div className="flex min-h-0 flex-col gap-5 xl:h-full">
             <div className="h-[300px] min-h-0 xl:h-auto xl:flex-[2]">

@@ -1,5 +1,4 @@
-import { clientFlow } from "./env";
-import { clientButtonsBody, clientLinkMessage } from "./messages";
+import { clientButtonsBody } from "./messages";
 import { feedbackLink, findClient, noteSheets, noteWa, privateLink, reviewLink } from "./ops";
 import { upsertClientRow } from "./sheets";
 import { mutate } from "./store";
@@ -14,15 +13,7 @@ export type SendLinkOutcome =
       whatsappSent: boolean;
       whatsappNote: string | null;
       sheetsOk: boolean;
-      preview: {
-        flow: "buttons" | "link";
-        text: string;
-        /** legacy flow: the single link in the message */
-        link: string;
-        /** buttons flow: the two button targets */
-        reviewLink: string;
-        privateLink: string;
-      };
+      preview: { text: string; reviewLink: string; privateLink: string };
     };
 
 /**
@@ -52,7 +43,6 @@ export async function sendLinkFlow(projectId: string, req?: Request): Promise<Se
       to: client.phone,
       clientName: client.name,
       service: client.service,
-      link: client.feedbackLink,
       projectId: client.projectId,
       reviewLink: reviewLink(client.projectId, req),
       privateLink: privateLink(client.projectId, req),
@@ -81,12 +71,7 @@ export async function sendLinkFlow(projectId: string, req?: Request): Promise<Se
     whatsappNote: waRes.ok ? null : waRes.error ?? null,
     sheetsOk: shRes.ok,
     preview: {
-      flow: clientFlow(),
-      text:
-        clientFlow() === "buttons"
-          ? clientButtonsBody({ name: client.name, service: client.service })
-          : clientLinkMessage({ name: client.name, service: client.service, link: client.feedbackLink }),
-      link: client.feedbackLink,
+      text: clientButtonsBody({ name: client.name, service: client.service }),
       reviewLink: reviewLink(client.projectId, req),
       privateLink: privateLink(client.projectId, req),
     },

@@ -38,8 +38,6 @@ export interface ClientRecord {
   /** true only if the WhatsApp provider really accepted the client-link message */
   waSent?: boolean;
   waNote?: string;
-  /** demo-only toggle; Google never confirms posted reviews */
-  reviewSimulated?: boolean;
 }
 
 export interface EscalationRecord {

@@ -31,7 +31,6 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
                 <td className="py-2.5 pr-3 text-slate-700">{c.service}</td>
                 <td className="py-2.5 pr-3">
                   <StatusBadge status={c.status} />
-                  {c.reviewSimulated && <div className="mt-1 text-[10px] text-slate-500">review simulated (demo only)</div>}
                   {c.status === "WhatsApp Link Sent" && c.waSent === false && (
                     <div className="mt-1 text-[10px] text-slate-500">not delivered (preview only)</div>
                   )}

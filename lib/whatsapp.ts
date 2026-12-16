@@ -1,5 +1,5 @@
-import { clientFlow, env, log, redact, safeErr } from "./env";
-import { clientLinkMessage, clientLinksText, founderAlertMessage } from "./messages";
+import { env, log, redact, safeErr } from "./env";
+import { clientLinksText, founderAlertMessage } from "./messages";
 import { templateParam } from "./sanitize";
 
 export interface WAResult {
@@ -15,10 +15,8 @@ export interface ClientLinkParams {
   to: string;
   clientName: string;
   service: string;
-  /** legacy single link (page with both options) */
-  link: string;
   projectId: string;
-  /** buttons flow: link that records the click and opens Google, and the private-form page */
+  /** "Write a Google review" button target and "Tell us privately" button target (text fallback only) */
   reviewLink: string;
   privateLink: string;
 }
@@ -161,19 +159,18 @@ class MetaCloudProvider implements WhatsAppProvider {
     return this.post(to, { type: "text", text: { preview_url: true, body: body.slice(0, 1500) } });
   }
 
+  /**
+   * Template with two URL buttons (Write a Google review, Tell us privately). Meta appends the value
+   * we send for each button to that button's base URL, so both get the project ID. Without a template
+   * name the message goes out as free-form text with both links.
+   */
   sendClientLink(p: ClientLinkParams): Promise<WAResult> {
-    if (clientFlow() === "buttons") {
-      const btn = env.waTemplateClientButtons;
-      // Two URL buttons (Google review, Tell us privately). Both take the project ID as their URL suffix.
-      if (btn) return this.template(p.to, btn, [p.clientName, p.service], [p.projectId, p.projectId]);
-      return this.text(
-        p.to,
-        clientLinksText({ name: p.clientName, service: p.service, reviewLink: p.reviewLink, privateLink: p.privateLink }),
-      );
-    }
-    const tpl = env.waTemplateClientLink;
-    if (tpl) return this.template(p.to, tpl, [p.clientName, p.service, p.link]);
-    return this.text(p.to, clientLinkMessage({ name: p.clientName, service: p.service, link: p.link }));
+    const tpl = env.waTemplateClientButtons;
+    if (tpl) return this.template(p.to, tpl, [p.clientName, p.service], [p.projectId, p.projectId]);
+    return this.text(
+      p.to,
+      clientLinksText({ name: p.clientName, service: p.service, reviewLink: p.reviewLink, privateLink: p.privateLink }),
+    );
   }
 
   sendFounderAlert(p: FounderAlertParams): Promise<WAResult> {
@@ -207,6 +204,5 @@ export function getWhatsApp(): WhatsAppProvider {
 }
 
 export function whatsappMode(): "template" | "text" {
-  const clientTpl = clientFlow() === "buttons" ? env.waTemplateClientButtons : env.waTemplateClientLink;
-  return clientTpl && env.waTemplateFounderAlert ? "template" : "text";
+  return env.waTemplateClientButtons && env.waTemplateFounderAlert ? "template" : "text";
 }

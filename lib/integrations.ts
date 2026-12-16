@@ -1,4 +1,4 @@
-import { clientFlow, env } from "./env";
+import { env } from "./env";
 import { redisConfigured, redisLastError } from "./store";
 import { whatsappMode } from "./whatsapp";
 import type { DemoState, IntegrationStatusItem } from "./types";
@@ -87,8 +87,7 @@ export function integrationStatus(state: DemoState): IntegrationStatusItem[] {
   } else {
     const mode = whatsappMode();
     const notes: string[] = [];
-    const clientTpl = clientFlow() === "buttons" ? env.waTemplateClientButtons : env.waTemplateClientLink;
-    if (!clientTpl || !env.waTemplateFounderAlert) {
+    if (!env.waTemplateClientButtons || !env.waTemplateFounderAlert) {
       notes.push(
         "Free-form text is used where a template is not set. It only delivers inside the 24-hour window after the recipient messages the business number (have each phone send \"Hi\" first).",
       );

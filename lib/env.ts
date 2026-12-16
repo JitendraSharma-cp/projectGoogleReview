@@ -44,9 +44,6 @@ export const env = {
   get founderNumber() {
     return clean(process.env.FOUNDER_WHATSAPP_NUMBER).replace(/\D/g, "");
   },
-  get waTemplateClientLink() {
-    return clean(process.env.WA_TEMPLATE_CLIENT_LINK);
-  },
   get waTemplateFounderAlert() {
     return clean(process.env.WA_TEMPLATE_FOUNDER_ALERT);
   },
@@ -62,16 +59,6 @@ export const env = {
     return Number.isFinite(n) && n >= 0 && n <= 120 ? Math.round(n) : 5;
   },
 };
-
-/**
- * "buttons": the client gets two options in the WhatsApp message (Google review + Tell us privately)
- * and the page is only the private form. "link": the older single-link message to a page with both
- * options. The older flow is used only while the old template is configured and the new one is not.
- */
-export type ClientFlow = "buttons" | "link";
-export function clientFlow(): ClientFlow {
-  return env.waTemplateClientLink && !env.waTemplateClientButtons ? "link" : "buttons";
-}
 
 /** Google review URL for a valid Place ID (the same for every client), else null. */
 export function googleReviewUrl(placeId: string = env.googlePlaceId): string | null {
