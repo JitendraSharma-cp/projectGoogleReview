@@ -47,7 +47,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000/demo`. With **no env vars** the app runs in Demo Mode:
+Open `http://localhost:3000/demo`. The nav at the top links the **Control center** (`/demo`), the **Explainer** (`/demo-explain`, a one-page walkthrough of the flow with an annotated screenshot, for people who have not seen the demo), and the client page, next to **Sync** and **Reset**. With **no env vars** the app runs in Demo Mode:
 
 | Works in Demo Mode (no keys) | Needs credentials |
 |---|---|
