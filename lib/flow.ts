@@ -1,5 +1,6 @@
-import { clientLinkMessage } from "./messages";
-import { feedbackLink, findClient, noteSheets, noteWa } from "./ops";
+import { clientFlow } from "./env";
+import { clientButtonsBody, clientLinkMessage } from "./messages";
+import { feedbackLink, findClient, noteSheets, noteWa, privateLink, reviewLink } from "./ops";
 import { upsertClientRow } from "./sheets";
 import { mutate } from "./store";
 import type { ClientRecord } from "./types";
@@ -13,7 +14,15 @@ export type SendLinkOutcome =
       whatsappSent: boolean;
       whatsappNote: string | null;
       sheetsOk: boolean;
-      preview: { text: string; link: string };
+      preview: {
+        flow: "buttons" | "link";
+        text: string;
+        /** legacy flow: the single link in the message */
+        link: string;
+        /** buttons flow: the two button targets */
+        reviewLink: string;
+        privateLink: string;
+      };
     };
 
 /**
@@ -24,6 +33,9 @@ export async function sendLinkFlow(projectId: string, req?: Request): Promise<Se
   const prepared = await mutate((s) => {
     const c = findClient(s, projectId);
     if (!c) return { error: "Client not found", code: 404 as const };
+    if (!c.optIn) {
+      return { error: "This client has not opted in to WhatsApp messages, so nothing was sent.", code: 409 as const };
+    }
     if (c.status !== "Paid" && c.status !== "WhatsApp Link Sent") {
       return { error: "Invoice must be Paid before the link is sent", code: 409 as const };
     }
@@ -41,6 +53,9 @@ export async function sendLinkFlow(projectId: string, req?: Request): Promise<Se
       clientName: client.name,
       service: client.service,
       link: client.feedbackLink,
+      projectId: client.projectId,
+      reviewLink: reviewLink(client.projectId, req),
+      privateLink: privateLink(client.projectId, req),
     }),
     upsertClientRow(client),
   ]);
@@ -66,8 +81,14 @@ export async function sendLinkFlow(projectId: string, req?: Request): Promise<Se
     whatsappNote: waRes.ok ? null : waRes.error ?? null,
     sheetsOk: shRes.ok,
     preview: {
-      text: clientLinkMessage({ name: client.name, service: client.service, link: client.feedbackLink }),
+      flow: clientFlow(),
+      text:
+        clientFlow() === "buttons"
+          ? clientButtonsBody({ name: client.name, service: client.service })
+          : clientLinkMessage({ name: client.name, service: client.service, link: client.feedbackLink }),
       link: client.feedbackLink,
+      reviewLink: reviewLink(client.projectId, req),
+      privateLink: privateLink(client.projectId, req),
     },
   };
 }

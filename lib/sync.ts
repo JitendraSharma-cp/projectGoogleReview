@@ -24,6 +24,13 @@ export function parseStatus(v: string): ClientStatus | null {
   return hit ?? null;
 }
 
+/** Sheet cell -> consent flag. undefined when the cell is empty (column missing or not filled in). */
+export function parseOptIn(v: string | undefined): boolean | undefined {
+  const t = String(v ?? "").trim().toLowerCase();
+  if (!t) return undefined;
+  return t === "yes" || t === "y" || t === "true" || t === "1";
+}
+
 export function normalizePhone(v: string): string {
   const d = String(v ?? "").replace(/\D/g, "");
   return PHONE_RE.test(d) ? d : "";
@@ -63,6 +70,7 @@ export function mergeFromSheet(
     const sheetPhone = normalizePhone(row.WhatsApp_Number);
     const sheetService = cell(row, "Service_Delivered", 80) || "Custom Shopify Store";
     const sheetTs = ts(row.Status_Updated_At);
+    const sheetOptIn = parseOptIn(row.WhatsApp_Opt_In);
     const existing = state.clients.find((c) => c.projectId === projectId);
 
     if (!existing) {
@@ -78,6 +86,7 @@ export function mergeFromSheet(
         status: sheetStatus,
         feedbackLink: feedbackLink(projectId, req),
         updatedAt: Number.isNaN(sheetTs) ? new Date().toISOString() : new Date(sheetTs).toISOString(),
+        optIn: sheetOptIn ?? false,
       });
       report.clientsAdded++;
       continue;
@@ -89,13 +98,15 @@ export function mergeFromSheet(
       existing.name !== name ||
       existing.service !== sheetService ||
       existing.status !== sheetStatus ||
-      (sheetPhone !== "" && existing.phone !== sheetPhone);
+      (sheetPhone !== "" && existing.phone !== sheetPhone) ||
+      (sheetOptIn !== undefined && Boolean(existing.optIn) !== sheetOptIn);
     if (!differs) continue;
     if (sheetWins) {
       existing.name = name;
       existing.service = sheetService;
       existing.status = sheetStatus;
       if (sheetPhone) existing.phone = sheetPhone;
+      if (sheetOptIn !== undefined) existing.optIn = sheetOptIn;
       existing.updatedAt = new Date(sheetTs).toISOString();
       report.clientsUpdated++;
     } else {

@@ -1,25 +1,42 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCheck, Loader2, Plus, Send, Timer, X } from "lucide-react";
+import { CheckCheck, ExternalLink, Loader2, Lock, Plus, Send, Timer, X } from "lucide-react";
 import { SERVICES, type PublicClient } from "@/lib/types";
-import { clientLinkMessage } from "@/lib/messages";
+import { BUTTON_LABELS, clientButtonsBody, clientLinkMessage } from "@/lib/messages";
 import { StatusBadge } from "./badges";
 
 interface Props {
   clients: PublicClient[];
   delaySeconds: number;
   appUrl: string;
+  clientFlow: "buttons" | "link";
   selectedId: string | null;
   onSelect: (id: string) => void;
   onChanged: () => void;
 }
 
 interface Preview {
+  flow: "buttons" | "link";
   text: string;
   link: string;
+  reviewLink: string;
+  privateLink: string;
   whatsappSent: boolean;
   note: string | null;
+}
+
+/**
+ * The preview buttons open the page on the site you are using right now. The real WhatsApp message
+ * uses APP_URL (the deployed site), which may not have the newest routes while you test locally.
+ */
+function samePath(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.pathname + u.search;
+  } catch {
+    return url;
+  }
 }
 
 async function api(body: unknown) {
@@ -32,11 +49,12 @@ async function api(body: unknown) {
   return { ok: res.ok && data?.ok, data };
 }
 
-export default function Simulator({ clients, delaySeconds, appUrl, selectedId, onSelect, onChanged }: Props) {
+export default function Simulator({ clients, delaySeconds, appUrl, clientFlow, selectedId, onSelect, onChanged }: Props) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("91");
   const [service, setService] = useState<string>(SERVICES[0]);
   const [invoice, setInvoice] = useState<"Pending" | "Paid">("Pending");
+  const [optIn, setOptIn] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -55,8 +73,11 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
         setPreviews((p) => ({
           ...p,
           [projectId]: {
+            flow: r.data.preview.flow,
             text: r.data.preview.text,
             link: r.data.preview.link,
+            reviewLink: r.data.preview.reviewLink,
+            privateLink: r.data.preview.privateLink,
             whatsappSent: r.data.whatsappSent,
             note: r.data.whatsappNote,
           },
@@ -100,6 +121,11 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
       return;
     }
     onChanged();
+    const c = clients.find((x) => x.projectId === projectId);
+    if (c && !c.optIn) {
+      setError(`${c.name} is marked paid, but has not opted in to WhatsApp messages, so no message will be sent.`);
+      return;
+    }
     startCountdown(projectId);
   }
 
@@ -109,7 +135,7 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
     setBusy(true);
     setError("");
     const cleanPhone = phone.replace(/[\s+\-()]/g, "");
-    const r = await api({ action: "create_client", name, phone: cleanPhone, service, invoiceStatus: invoice });
+    const r = await api({ action: "create_client", name, phone: cleanPhone, service, invoiceStatus: invoice, optIn });
     setBusy(false);
     if (!r.ok) {
       setError(r.data?.error ?? "Could not add client.");
@@ -121,7 +147,11 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
     const id: string = r.data.client.projectId;
     onSelect(id);
     onChanged();
-    if (invoice === "Paid") startCountdown(id);
+    if (invoice === "Paid") {
+      if (optIn) startCountdown(id);
+      else setError("Client added as Paid, but without WhatsApp opt-in, so no message will be sent.");
+    }
+    setOptIn(false);
   }
 
   const selected = clients.find((c) => c.projectId === selectedId) ?? null;
@@ -129,12 +159,18 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
     ? previews[selected.projectId] ??
       (["WhatsApp Link Sent", "Review Link Opened", "Issue Escalated"].includes(selected.status)
         ? {
-            text: clientLinkMessage({
-              name: selected.name,
-              service: selected.service,
-              link: selected.feedbackLink || `${appUrl}/?projectId=${selected.projectId}`,
-            }),
+            flow: clientFlow,
+            text:
+              clientFlow === "buttons"
+                ? clientButtonsBody({ name: selected.name, service: selected.service })
+                : clientLinkMessage({
+                    name: selected.name,
+                    service: selected.service,
+                    link: selected.feedbackLink || `${appUrl}/?projectId=${selected.projectId}`,
+                  }),
             link: selected.feedbackLink || `${appUrl}/?projectId=${selected.projectId}`,
+            reviewLink: `${appUrl}/r/${selected.projectId}`,
+            privateLink: `${appUrl}/p/${selected.projectId}`,
             whatsappSent: Boolean(selected.waSent),
             note: selected.waNote ?? null,
           }
@@ -192,6 +228,18 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
               </select>
             </div>
           </div>
+          <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-brand-600"
+              checked={optIn}
+              onChange={(e) => setOptIn(e.target.checked)}
+            />
+            <span>
+              Client agreed to receive WhatsApp messages
+              <span className="block text-xs text-slate-500">Nothing is sent unless this is ticked.</span>
+            </span>
+          </label>
           <button type="submit" disabled={busy} className="btn-primary w-full">
             {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
             Add
@@ -226,8 +274,13 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
                     <span className="font-mono text-[11px] text-slate-500">{c.projectId}</span>
                   </span>
                   <span className="block truncate text-xs text-slate-600">{c.service}</span>
-                  <span className="mt-1.5 block">
+                  <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={c.status} />
+                    {!c.optIn && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 ring-1 ring-amber-200">
+                        No WhatsApp opt-in
+                      </span>
+                    )}
                   </span>
                 </span>
               </button>
@@ -274,16 +327,43 @@ export default function Simulator({ clients, delaySeconds, appUrl, selectedId, o
             WhatsApp to {selected.name}
           </div>
           <div className="bg-[#e7ded5] p-3">
-            <div className="max-w-[92%] rounded-xl rounded-tl-sm bg-white p-3 text-sm text-slate-900 shadow-sm">
-              <p className="whitespace-pre-wrap break-words">
-                {preview.text.replace(preview.link, "").trimEnd()}{" "}
-                <a href={preview.link} target="_blank" rel="noopener noreferrer" className="break-all text-sky-700 underline">
-                  {preview.link}
-                </a>
-              </p>
-              <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
-                now <CheckCheck size={12} className={preview.whatsappSent ? "text-sky-500" : ""} aria-hidden />
-              </p>
+            <div className="max-w-[92%]">
+              <div className="rounded-xl rounded-tl-sm bg-white p-3 text-sm text-slate-900 shadow-sm">
+                {preview.flow === "buttons" ? (
+                  <p className="whitespace-pre-wrap break-words">{preview.text}</p>
+                ) : (
+                  <p className="whitespace-pre-wrap break-words">
+                    {preview.text.replace(preview.link, "").trimEnd()}{" "}
+                    <a href={preview.link} target="_blank" rel="noopener noreferrer" className="break-all text-sky-700 underline">
+                      {preview.link}
+                    </a>
+                  </p>
+                )}
+                <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
+                  now <CheckCheck size={12} className={preview.whatsappSent ? "text-sky-500" : ""} aria-hidden />
+                </p>
+              </div>
+              {preview.flow === "buttons" && (
+                <div className="mt-1 space-y-1">
+                  {/* Both buttons use identical styling: neither is favoured. */}
+                  <a
+                    href={samePath(preview.reviewLink)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-sm font-medium text-sky-700 shadow-sm"
+                  >
+                    <ExternalLink size={14} aria-hidden /> {BUTTON_LABELS.review}
+                  </a>
+                  <a
+                    href={samePath(preview.privateLink)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-sm font-medium text-sky-700 shadow-sm"
+                  >
+                    <Lock size={14} aria-hidden /> {BUTTON_LABELS.private}
+                  </a>
+                </div>
+              )}
             </div>
           </div>
           <p className={`px-3 py-2 text-xs ${preview.whatsappSent ? "bg-emerald-50 text-emerald-900" : "bg-slate-50 text-slate-700"}`}>

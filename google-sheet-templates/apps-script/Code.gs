@@ -16,6 +16,9 @@
  *
  * Apps Script cannot read custom HTTP headers, so the secret travels inside the
  * JSON body as {"secret": "..."} in both directions.
+ *
+ * WhatsApp_Opt_In (column H): type Yes only for clients who agreed to receive WhatsApp
+ * messages. The app sends nothing to a client unless this is Yes.
  */
 var SHARED_SECRET = "PASTE_YOUR_WEBHOOK_SECRET_HERE"; // <-- paste WEBHOOK_SECRET here
 var APP_URL = "https://your-app.vercel.app"; // <-- your deployed app, no trailing slash
@@ -26,7 +29,7 @@ var MAX_ROWS = 500;
 
 var CLIENT_HEADERS = [
   "Project_ID", "Client_Name", "WhatsApp_Number", "Service_Delivered",
-  "Invoice_Status", "Feedback_Link", "Status_Updated_At"
+  "Invoice_Status", "Feedback_Link", "Status_Updated_At", "WhatsApp_Opt_In"
 ];
 var ESCALATION_HEADERS = [
   "Timestamp", "Project_ID", "Client_Name", "WhatsApp_Number", "Issue_Chips",
@@ -180,6 +183,12 @@ function getSheet_(ss, name, headers) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(headers);
     sheet.setFrozenRows(1);
+  } else {
+    // Older sheets: fill in any header that is still empty (for example the new WhatsApp_Opt_In column).
+    var have = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+    for (var i = 0; i < headers.length; i++) {
+      if (String(have[i]).trim() === "") sheet.getRange(1, i + 1).setValue(headers[i]);
+    }
   }
   return sheet;
 }

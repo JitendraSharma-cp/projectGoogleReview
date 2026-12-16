@@ -1,5 +1,5 @@
-import { env, log, redact, safeErr } from "./env";
-import { clientLinkMessage, founderAlertMessage } from "./messages";
+import { clientFlow, env, log, redact, safeErr } from "./env";
+import { clientLinkMessage, clientLinksText, founderAlertMessage } from "./messages";
 import { templateParam } from "./sanitize";
 
 export interface WAResult {
@@ -15,7 +15,12 @@ export interface ClientLinkParams {
   to: string;
   clientName: string;
   service: string;
+  /** legacy single link (page with both options) */
   link: string;
+  projectId: string;
+  /** buttons flow: link that records the click and opens Google, and the private-form page */
+  reviewLink: string;
+  privateLink: string;
 }
 export interface FounderAlertParams {
   clientName: string;
@@ -110,7 +115,13 @@ class MetaCloudProvider implements WhatsAppProvider {
    * "English" has code "en" (and "English (UK)" is en_GB). On error 132001 we try the others and
    * remember whichever one Meta accepts.
    */
-  private async template(to: string, name: string, params: string[]): Promise<WAResult> {
+  private async template(
+    to: string,
+    name: string,
+    params: string[],
+    /** One value per URL button, in button order. Each fills the {{1}} at the end of that button's URL. */
+    buttonParams: string[] = [],
+  ): Promise<WAResult> {
     const order = [workingLang, ...LANG_CANDIDATES.filter((l) => l !== workingLang)];
     let last: WAResult = { ok: false, error: "No template language tried" };
     for (const code of order) {
@@ -124,6 +135,12 @@ class MetaCloudProvider implements WhatsAppProvider {
               type: "body",
               parameters: params.map((p) => ({ type: "text", text: templateParam(p) })),
             },
+            ...buttonParams.map((value, index) => ({
+              type: "button",
+              sub_type: "url",
+              index: String(index),
+              parameters: [{ type: "text", text: templateParam(value, 100) }],
+            })),
           ],
         },
       });
@@ -145,6 +162,15 @@ class MetaCloudProvider implements WhatsAppProvider {
   }
 
   sendClientLink(p: ClientLinkParams): Promise<WAResult> {
+    if (clientFlow() === "buttons") {
+      const btn = env.waTemplateClientButtons;
+      // Two URL buttons (Google review, Tell us privately). Both take the project ID as their URL suffix.
+      if (btn) return this.template(p.to, btn, [p.clientName, p.service], [p.projectId, p.projectId]);
+      return this.text(
+        p.to,
+        clientLinksText({ name: p.clientName, service: p.service, reviewLink: p.reviewLink, privateLink: p.privateLink }),
+      );
+    }
     const tpl = env.waTemplateClientLink;
     if (tpl) return this.template(p.to, tpl, [p.clientName, p.service, p.link]);
     return this.text(p.to, clientLinkMessage({ name: p.clientName, service: p.service, link: p.link }));
@@ -181,5 +207,6 @@ export function getWhatsApp(): WhatsAppProvider {
 }
 
 export function whatsappMode(): "template" | "text" {
-  return env.waTemplateClientLink && env.waTemplateFounderAlert ? "template" : "text";
+  const clientTpl = clientFlow() === "buttons" ? env.waTemplateClientButtons : env.waTemplateClientLink;
+  return clientTpl && env.waTemplateFounderAlert ? "template" : "text";
 }

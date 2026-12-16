@@ -24,6 +24,8 @@ interface Props {
   companyName: string;
   companyUrl: string;
   fallbackIdentity: boolean;
+  /** "private": only the private form (opened from the WhatsApp button). Default shows both options. */
+  mode?: "both" | "private";
 }
 
 const PROMPTS = [
@@ -68,8 +70,9 @@ function OptionCard({
 
 export default function FeedbackClient(p: Props) {
   const placeOk = /^[A-Za-z0-9_-]{5,}$/.test(p.placeId);
+  const privateOnly = p.mode === "private";
   const [simulated, setSimulated] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(privateOnly);
   const [chips, setChips] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -142,7 +145,9 @@ export default function FeedbackClient(p: Props) {
           Thank you, {p.name}!
         </h1>
         <p className="text-[15px] leading-relaxed text-slate-600">
-          Thank you for partnering with CreatPix on your project. We would love to hear how it went.
+          {privateOnly
+            ? "If anything needs fixing, tell our leadership team directly. Your message is private and is not posted anywhere."
+            : "Thank you for partnering with CreatPix on your project. We would love to hear how it went."}
         </p>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
           <CheckCircle2 size={14} className="text-brand-600" aria-hidden />
@@ -150,9 +155,12 @@ export default function FeedbackClient(p: Props) {
         </span>
       </header>
 
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Choose how you would like to share</p>
+      {!privateOnly && (
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Choose how you would like to share</p>
+      )}
 
       {/* Option 1: public Google review */}
+      {!privateOnly && (
       <OptionCard
         labelId="opt-google"
         icon={<Star size={20} aria-hidden />}
@@ -218,6 +226,7 @@ export default function FeedbackClient(p: Props) {
           </label>
         )}
       </OptionCard>
+      )}
 
       {/* Option 2: private escalation */}
       <OptionCard
@@ -295,17 +304,19 @@ export default function FeedbackClient(p: Props) {
               </p>
             )}
             <div className="flex gap-2">
-              <button
-                type="button"
-                className="btn-quiet min-h-12 shrink-0 px-4"
-                onClick={() => {
-                  setOpen(false);
-                  setError("");
-                }}
-                disabled={submitting}
-              >
-                Cancel
-              </button>
+              {!privateOnly && (
+                <button
+                  type="button"
+                  className="btn-quiet min-h-12 shrink-0 px-4"
+                  onClick={() => {
+                    setOpen(false);
+                    setError("");
+                  }}
+                  disabled={submitting}
+                >
+                  Cancel
+                </button>
+              )}
               <button type="button" className="btn-primary min-h-12 flex-1 text-[15px]" onClick={submitPrivate} disabled={submitting}>
                 {submitting ? <Loader2 size={17} className="animate-spin" aria-hidden /> : <Send size={17} aria-hidden />}
                 {submitting ? "Sending..." : "Send"}
@@ -319,7 +330,7 @@ export default function FeedbackClient(p: Props) {
         <a href={p.companyUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-slate-300 underline-offset-2">
           {p.companyName}
         </a>
-        <span> · Both options are open to every client.</span>
+        {!privateOnly && <span> · Both options are open to every client.</span>}
       </footer>
     </div>
   );

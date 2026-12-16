@@ -6,7 +6,7 @@ import { sendLinkFlow } from "@/lib/flow";
 import { feedbackLink, findClient } from "@/lib/ops";
 import { cleanText } from "@/lib/sanitize";
 import { mutate } from "@/lib/store";
-import { normalizePhone, parseStatus } from "@/lib/sync";
+import { normalizePhone, parseOptIn, parseStatus } from "@/lib/sync";
 import { projectIdSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -24,6 +24,7 @@ const hookSchema = z.object({
     Service_Delivered: z.string().max(200).optional().default(""),
     Invoice_Status: z.string().max(60).optional().default(""),
     Status_Updated_At: z.string().max(60).optional().default(""),
+    WhatsApp_Opt_In: z.string().max(20).optional().default(""),
   }),
 });
 
@@ -59,10 +60,13 @@ export async function POST(req: Request) {
     const statusEdited = !changed || changed.includes("Invoice_Status");
     const status = statusEdited ? parseStatus(row.Invoice_Status) : null;
     const service = cleanText(row.Service_Delivered, 80) || "Custom Shopify Store";
+    // Consent recorded in the sheet. An empty cell changes nothing (new rows start as not opted in).
+    const optInCell = parseOptIn(row.WhatsApp_Opt_In);
 
     const result = await mutate((s) => {
       const existing = findClient(s, row.Project_ID);
       const prev = existing?.status;
+      const prevOptIn = Boolean(existing?.optIn);
       if (!existing && s.clients.length >= 50) return { full: true as const };
       const c =
         existing ??
@@ -75,6 +79,7 @@ export async function POST(req: Request) {
             status: "Pending" as const,
             feedbackLink: feedbackLink(row.Project_ID, req),
             updatedAt: new Date().toISOString(),
+            optIn: false,
           };
           s.clients.push(created);
           return created;
@@ -83,18 +88,30 @@ export async function POST(req: Request) {
       c.service = service;
       if (phone) c.phone = phone;
       if (status) c.status = status;
+      if (optInCell !== undefined) c.optIn = optInCell;
       c.updatedAt = new Date().toISOString();
-      return { full: false as const, prev, now: c.status, hasPhone: Boolean(c.phone) };
+      return {
+        full: false as const,
+        prev,
+        now: c.status,
+        hasPhone: Boolean(c.phone),
+        optIn: Boolean(c.optIn),
+        optInGranted: Boolean(c.optIn) && !prevOptIn,
+      };
     });
     if (result.full) return json({ ok: false, error: "Client limit reached" }, 409);
 
-    // Pending (or brand new) -> Paid in the sheet: send the link.
+    // Pending (or brand new) -> Paid in the sheet, or opt-in newly set to Yes on a Paid row: send the link.
     const becamePaid = result.now === "Paid" && (result.prev === undefined || result.prev === "Pending");
-    if (becamePaid) {
+    const grantedWhilePaid = result.now === "Paid" && result.optInGranted;
+    if (becamePaid || grantedWhilePaid) {
+      if (!result.optIn) {
+        return json({ ok: true, action: "not_sent", note: "Client has not opted in (WhatsApp_Opt_In must be Yes)." });
+      }
       const r = await sendLinkFlow(row.Project_ID, req);
       return json({
         ok: true,
-        action: "link_sent",
+        action: r.ok ? "link_sent" : "not_sent",
         whatsappSent: r.ok ? r.whatsappSent : false,
         note: r.ok ? r.whatsappNote : r.error,
       });

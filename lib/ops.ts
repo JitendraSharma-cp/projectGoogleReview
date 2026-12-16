@@ -4,10 +4,23 @@ import type { ClientRecord, DemoState, PublicClient, PublicEscalation } from "./
 import { maskPhone } from "./sanitize";
 import { cleanText } from "./sanitize";
 import { nextProjectId } from "./seed";
-import { appUrlFor } from "./env";
+import { appUrlFor, clientFlow } from "./env";
 
+/** Link opened by "Write a Google review": records the click, then opens Google. Same Google page for everyone. */
+export function reviewLink(projectId: string, req?: Request): string {
+  return `${appUrlFor(req)}/r/${encodeURIComponent(projectId)}`;
+}
+
+/** Link opened by "Tell us privately": the private feedback form only. */
+export function privateLink(projectId: string, req?: Request): string {
+  return `${appUrlFor(req)}/p/${encodeURIComponent(projectId)}`;
+}
+
+/** Link stored on the client (Feedback_Link column): the private form, or the older both-options page. */
 export function feedbackLink(projectId: string, req?: Request): string {
-  return `${appUrlFor(req)}/?projectId=${encodeURIComponent(projectId)}`;
+  return clientFlow() === "buttons"
+    ? privateLink(projectId, req)
+    : `${appUrlFor(req)}/?projectId=${encodeURIComponent(projectId)}`;
 }
 
 export function noteWa(s: DemoState, r: WAResult) {

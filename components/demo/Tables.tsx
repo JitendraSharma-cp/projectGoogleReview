@@ -10,7 +10,7 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
         <span className="font-mono text-[11px] text-slate-500">1_Client_Deliveries</span>
       </div>
       <div className="scroll-thin -mx-1 min-h-0 flex-1 overflow-auto px-1">
-        <table className="w-full min-w-[520px] text-left text-xs">
+        <table className="w-full min-w-[580px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-white">
             <tr className="text-[11px] uppercase tracking-wide text-slate-500">
               <th className="pb-2 pr-3 font-semibold">ID</th>
@@ -18,6 +18,7 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
               <th className="pb-2 pr-3 font-semibold">WhatsApp</th>
               <th className="pb-2 pr-3 font-semibold">Service</th>
               <th className="pb-2 pr-3 font-semibold">Status</th>
+              <th className="pb-2 pr-3 font-semibold">Opt-in</th>
               <th className="pb-2 font-semibold">Updated</th>
             </tr>
           </thead>
@@ -35,12 +36,13 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
                     <div className="mt-1 text-[10px] text-slate-500">not delivered (preview only)</div>
                   )}
                 </td>
+                <td className="py-2.5 pr-3 text-slate-700">{c.optIn ? "Yes" : <span className="text-amber-800">No</span>}</td>
                 <td className="py-2.5 text-slate-500">{new Date(c.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
               </tr>
             ))}
             {clients.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-slate-500">No rows</td>
+                <td colSpan={7} className="py-6 text-center text-slate-500">No rows</td>
               </tr>
             )}
           </tbody>

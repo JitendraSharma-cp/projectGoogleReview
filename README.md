@@ -2,10 +2,12 @@
 
 Demo project for **CreatPix Infotech LLP** ([creatpix.com](https://creatpix.com)), a Certified Shopify Partner and web agency in Satellite, Ahmedabad.
 
-After a project is delivered and the invoice is paid, the client gets a WhatsApp link to a mobile page with two equal options:
+After a project is delivered and the invoice is paid, a client who has **opted in** gets one WhatsApp message with two equal buttons:
 
-- **Public Google Review**: opens Google's own review form in a new tab. Every client gets the same link.
-- **Private Leadership Escalation**: the client picks topics and an optional note. Gemini summarises it, the founder gets a WhatsApp alert, and a row is added to Google Sheets.
+- **Write a Google review**: opens Google's own review form in a new tab. Every client gets the same Google page. The button goes through `/r/<projectId>`, which records "Review Link Opened" and redirects.
+- **Tell us privately**: opens `/p/<projectId>`, a page that only holds the private form. The client picks topics and an optional note. Gemini summarises it, the founder gets a WhatsApp alert, and a row is added to Google Sheets.
+
+(`/?projectId=...` still shows both options on one page. It is used by the older single-link template, see below.)
 
 Stack: Next.js (App Router) + TypeScript + Tailwind CSS + lucide-react. All demo data is fictional.
 
@@ -28,6 +30,10 @@ Stack: Next.js (App Router) + TypeScript + Tailwind CSS + lucide-react. All demo
 ```
 
 Redis, Sheets, Gemini and WhatsApp are independent. If one is missing or fails, a warning is logged (never a secret), it shows amber in the **Integration Status** panel on `/demo`, and the flow continues.
+
+### Opt-in
+
+Nothing is sent to a client unless they are marked as opted in: the **WhatsApp_Opt_In** column of `1_Client_Deliveries` (type `Yes`), or the tick box in the demo's Add client form. The app only records the flag. It cannot prove consent: collect it yourself (contract, onboarding form) first. Setting it to `No` stops further sends. Clients without opt-in show a "No WhatsApp opt-in" tag, and **Mark paid** / the sheet's `Paid` edit will not send. If you set `Yes` on a row that is already `Paid`, the message goes out at that moment.
 
 ### Statuses
 
@@ -66,10 +72,12 @@ Copy `.env.example` to `.env.local` and fill in only what you want. Restart `npm
 2. Copy the **Phone number ID** into `WHATSAPP_PHONE_NUMBER_ID`. Generate a token and put it in `WHATSAPP_ACCESS_TOKEN`. The temporary token expires in about 24 hours; use a System User token for anything longer.
 3. Under **To**, add and verify every recipient number (yours, the founder's, each demo client). Numbers use the form `91XXXXXXXXXX`, no `+`.
 4. Set `FOUNDER_WHATSAPP_NUMBER` to the founder's number in the same format.
-5. **Templates (optional):** create two `en_US` templates, then put their names in the env vars.
-   - `WA_TEMPLATE_CLIENT_LINK` body: `Hi {{1}}, thank you for partnering with CreatPix on your {{2}}. You can share your feedback here: {{3}}`
+5. **Templates (optional):** create the templates, then put their names in the env vars.
+   - `WA_TEMPLATE_CLIENT_BUTTONS` (the two-button message, recommended). Category Utility > Default. Body: `Hi {{1}}, thank you for working with CreatPix on your {{2}}. We would value your feedback. Choose whichever you prefer.` Two **Visit website** buttons, both **Dynamic URL**: `Write a Google review` = `https://<your-app>/r/{{1}}` and `Tell us privately` = `https://<your-app>/p/{{1}}`. The app fills each button's `{{1}}` with the project ID (for example `CPX-204`). Meta only allows the variable at the end of a button URL.
+   - `WA_TEMPLATE_CLIENT_LINK` (older single-link message, used only while the buttons template is not set) body: `Hi {{1}}, thank you for partnering with CreatPix on your {{2}}. You can share your feedback here: {{3}}`
    - `WA_TEMPLATE_FOUNDER_ALERT` body: `Private escalation from {{1}} ({{2}}). Urgency: {{3}}. Summary: {{4}} Suggested reply: {{5}}`
-6. **If a template variable is empty**, the app sends free-form text. That only delivers **inside the 24-hour window after the recipient has messaged your business number**. The Integration Status panel says so.
+6. **If no client template is set**, the app sends free-form text with both links as equal plain links.
+   **If a template variable is empty**, the app sends free-form text. That only delivers **inside the 24-hour window after the recipient has messaged your business number**. The Integration Status panel says so.
 
 Error codes are translated to plain language: 100 (token and phone number ID mismatch), 190 (token expired), 131030 (recipient not in allowed list), 131047 (24-hour window closed), 132001 (template not found). If a template is rejected with 132001 the app automatically retries with the language codes `en` and `en_GB` before giving up, because a template created as plain "English" has code `en`, not `en_US`.
 
@@ -140,8 +148,8 @@ Details:
 1. Open `/demo`. Point at the Integration Status panel (green = real, amber = simulated).
 2. In the simulator, add a client with your own WhatsApp number, or pick a seeded row. Click **Mark Invoice Paid**.
 3. Watch the countdown (default 5s). The status becomes **WhatsApp Link Sent** and the WhatsApp-style bubble appears. If WhatsApp is configured, the real message lands on the phone.
-4. Hand over the phone (or use the iframe). Show the two equal cards: public Google review, private escalation.
-5. Tap **Faced an Issue?**, pick one or two chips, add a short note, **Send Privately to Leadership**.
+4. Show the WhatsApp message with its two equal buttons. Tap **Write a Google review**: Google's review form opens in a new tab (stop there: do not post reviews for fictional or test clients). The status becomes **Review Link Opened**.
+5. Tap **Tell us privately** (the phone frame shows that page), pick one or two topics, add a short note, **Send**.
 6. The founder's phone gets the WhatsApp alert with urgency, summary and suggested first reply. On `/demo` the red escalation card appears with the same details.
 7. Show the new row in `2_Private_Escalations` in Google Sheets.
 8. Mention that the public option is always available to every client, with the same link.
@@ -150,7 +158,8 @@ Details:
 
 Check **Google's current review policies** before using this with real clients. Policies change and this README is not legal advice. The design intentionally:
 
-- shows the public Google option and the private option **side by side with equal prominence**; every client gets the same Google link (no review gating);
+- gives the public Google option and the private option **equal prominence** (two identical buttons in the same WhatsApp message); every client gets the same Google link (no review gating). The `/r/<id>` redirect only records the tap, and sends everyone to the same Google page whatever their status;
+- messages **only clients who have opted in**;
 - offers **no incentives** and provides **no pre-written or AI-generated review text**, with neutral open-ended prompts;
 - uses Gemini **only on the private escalation path**, never for public review text;
 - labels "Review Link Opened" honestly, since Google does not confirm posted reviews.
@@ -187,12 +196,13 @@ Caveats: the Sheets Trigger **polls (about 1 minute minimum)**; credentials, spr
 - `/` and `/demo` return 200 and `/` renders the greeting and the "Google Place ID not configured" warning.
 - `/api/sheet-hook` (with all real credentials blanked): rejects a wrong secret (401) and a bad project id (400); creates a client; sends the link only on Pending/new to Paid; ignores a stale status when only another cell was edited; accepts a deliberate downgrade.
 - The sheet merge logic (`lib/sync.ts`) in an isolated unit run: newer timestamp wins, invalid rows/phones/statuses are handled, escalations import with whitelisted chips, a second run changes nothing.
+- The two-button flow (blanked credentials, dummy Place ID): `/r/<id>` returns 302 to the same Google URL for every id, records "Review Link Opened" only for a real browser GET (not HEAD or a bot user agent), still redirects for an unknown id, and sends a bad id to the home page; `/p/<id>` shows the private form only, "not open yet" for Pending/Paid, and "not valid" for an unknown id; sending is blocked (409) for a client without opt-in; the sheet hook honours `WhatsApp_Opt_In` (no send without it, send when it becomes Yes on a Paid row, a No stops sends).
 - Both n8n JSON files parse as valid JSON.
 
 **Not tested (needs your credentials or a real browser/device):**
 - Real Upstash, Gemini, Meta WhatsApp and Google Sheets calls. The code follows their documented REST formats but has never hit a live account. Gemini model names (`gemini-3.1-flash-lite`, `gemini-flash-lite-latest`) come from your spec and were not verified.
 - The Apps Script (`Code.gs`) as shipped in this repo, in particular the new `onSheetEdit` trigger, `installTrigger`, and the list/batch actions, has not been run in Google. The `/api/sync` route has not been exercised against a real sheet.
 - The UI has not been checked in a real browser or on a physical phone (layout, iframe behaviour, popup handling on iOS Safari).
-- Meta template approval, template parameter formatting against approved templates, and WhatsApp delivery.
+- Meta template approval, template parameter formatting against approved templates, and WhatsApp delivery. In particular the two-URL-button template payload (`button` components with `sub_type: url`) follows Meta's documented format but has not been sent to a live account yet.
 - The n8n workflows.
 - Behaviour across multiple Vercel instances.

@@ -1,6 +1,7 @@
 import TopNav from "@/components/TopNav";
 import FeedbackClient from "@/components/FeedbackClient";
 import NotReady from "@/components/NotReady";
+import { clientFlow } from "@/lib/env";
 import { loadState } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   if (!service) service = clip(first(sp.service), 80) || "Custom Shopify Store";
   const finalId = projectId || "CPX-204";
 
+  // Buttons flow: the page behind "Tell us privately" is the private form only. A direct open of "/"
+  // (the demo's Phone view) shows that page. Older links with ?projectId= keep both options.
+  const privateOnly = clientFlow() === "buttons" && !projectId;
+
   const showNav = !embed && !projectId; // real client links (with projectId) never show demo navigation
 
   return (
@@ -49,6 +54,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         <NotReady companyName={process.env.NEXT_PUBLIC_COMPANY_NAME || "CreatPix Infotech"} embed={embed} />
       ) : (
       <FeedbackClient
+        mode={privateOnly ? "private" : "both"}
         name={name}
         service={service}
         projectId={finalId}

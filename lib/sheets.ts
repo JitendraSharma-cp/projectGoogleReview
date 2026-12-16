@@ -69,6 +69,7 @@ export function clientToRow(c: ClientRecord): SheetRow {
     Invoice_Status: c.status,
     Feedback_Link: c.feedbackLink,
     Status_Updated_At: c.updatedAt,
+    WhatsApp_Opt_In: c.optIn ? "Yes" : "No",
   };
 }
 

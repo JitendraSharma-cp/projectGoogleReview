@@ -1,7 +1,15 @@
 /** Follows the window height so the whole control center fits on one screen. */
 const PHONE_H = "clamp(520px, calc(100vh - 210px), 740px)";
 
-export default function PhoneFrame({ src, reloadKey }: { src: string | null; reloadKey: number }) {
+export default function PhoneFrame({
+  src,
+  reloadKey,
+  caption = "What the client sees",
+}: {
+  src: string | null;
+  reloadKey: number;
+  caption?: string;
+}) {
   return (
     <div className="mx-auto w-[330px] shrink-0">
       <div className="rounded-[46px] bg-slate-900 p-2.5 shadow-[0_30px_60px_-20px_rgba(15,23,42,0.45)]">
@@ -21,7 +29,7 @@ export default function PhoneFrame({ src, reloadKey }: { src: string | null; rel
           )}
         </div>
       </div>
-      <p className="mt-3 text-center text-xs text-slate-500">What the client sees</p>
+      <p className="mt-3 text-center text-xs text-slate-500">{caption}</p>
     </div>
   );
 }

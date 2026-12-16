@@ -17,6 +17,7 @@ export function seedState(): DemoState {
     status,
     feedbackLink: "",
     updatedAt: now,
+    optIn: true, // seed contacts are test contacts that agreed to receive the demo messages
   });
   return {
     clients: [

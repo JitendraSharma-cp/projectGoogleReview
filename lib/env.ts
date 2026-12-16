@@ -50,11 +50,35 @@ export const env = {
   get waTemplateFounderAlert() {
     return clean(process.env.WA_TEMPLATE_FOUNDER_ALERT);
   },
+  /** Approved template with two URL buttons (Google review + Tell us privately). */
+  get waTemplateClientButtons() {
+    return clean(process.env.WA_TEMPLATE_CLIENT_BUTTONS);
+  },
+  get googlePlaceId() {
+    return clean(process.env.NEXT_PUBLIC_GOOGLE_PLACE_ID);
+  },
   get demoDelaySeconds() {
     const n = Number(clean(process.env.NEXT_PUBLIC_DEMO_DELAY_SECONDS));
     return Number.isFinite(n) && n >= 0 && n <= 120 ? Math.round(n) : 5;
   },
 };
+
+/**
+ * "buttons": the client gets two options in the WhatsApp message (Google review + Tell us privately)
+ * and the page is only the private form. "link": the older single-link message to a page with both
+ * options. The older flow is used only while the old template is configured and the new one is not.
+ */
+export type ClientFlow = "buttons" | "link";
+export function clientFlow(): ClientFlow {
+  return env.waTemplateClientLink && !env.waTemplateClientButtons ? "link" : "buttons";
+}
+
+/** Google review URL for a valid Place ID (the same for every client), else null. */
+export function googleReviewUrl(placeId: string = env.googlePlaceId): string | null {
+  return /^[A-Za-z0-9_-]{5,}$/.test(placeId)
+    ? "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(placeId)
+    : null;
+}
 
 export function appUrlFor(req?: Request): string {
   const configured = env.appUrl;

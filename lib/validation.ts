@@ -15,6 +15,8 @@ export const triggerSchema = z.discriminatedUnion("action", [
     phone: phoneSchema,
     service: z.enum(SERVICES),
     invoiceStatus: z.enum(["Pending", "Paid"]),
+    /** Client agreed to receive WhatsApp messages. Defaults to false: nothing is sent without it. */
+    optIn: z.boolean().default(false),
   }),
   z.object({ action: z.literal("mark_paid"), projectId: projectIdSchema }),
   z.object({ action: z.literal("send_link"), projectId: projectIdSchema }),

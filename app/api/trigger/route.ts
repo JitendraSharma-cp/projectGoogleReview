@@ -32,6 +32,7 @@ export async function POST(req: Request) {
           status: input.invoiceStatus,
           feedbackLink: feedbackLink(projectId, req),
           updatedAt: new Date().toISOString(),
+          optIn: input.optIn,
         };
         s.clients.push(c);
         return c;

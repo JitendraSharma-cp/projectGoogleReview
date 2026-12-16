@@ -33,6 +33,8 @@ export interface ClientRecord {
   status: ClientStatus;
   feedbackLink: string;
   updatedAt: string; // ISO
+  /** Client agreed to receive WhatsApp messages. Nothing is sent unless this is true. */
+  optIn?: boolean;
   /** true only if the WhatsApp provider really accepted the client-link message */
   waSent?: boolean;
   waNote?: string;
