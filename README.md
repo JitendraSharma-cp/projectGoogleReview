@@ -59,6 +59,28 @@ Open `http://localhost:3000/demo`. The nav at the top links the **Control center
 
 Copy `.env.example` to `.env.local` and fill in only what you want. Restart `npm run dev` after changes.
 
+## PMS connection (pms.creatpix.com)
+
+The PMS can start the same flow as **Mark Invoice Paid** by calling a webhook:
+
+```
+POST https://<your-app>/api/pms-webhook
+x-webhook-secret: <WEBHOOK_SECRET>        (or Authorization: Bearer <secret>)
+Content-Type: application/json
+
+{ "event": "invoice.paid", "event_id": "INV-2043", "client_name": "Ananya Desai",
+  "whatsapp_number": "919876543210", "project_name": "Custom Shopify Store",
+  "timestamp": "2026-12-21T10:42:00Z" }
+```
+
+- The client is created as **Paid** and the two-button WhatsApp message is sent straight away (no countdown). There is no opt-in step for PMS events: consent is covered by the agreement with the PMS owner.
+- **Field names are matched loosely** because the real payload is not known yet (see the alias lists at the top of [lib/pms.ts](lib/pms.ts); `data`/`payload` wrappers and a few other names are accepted). When the PMS team sends their sample JSON, adjust those lists.
+- If the payload has an `event`/`type`/`status` field, it must contain *paid*, *deliver*, *complet*, *done*, *success*, *settled* or *closed*, otherwise the call is ignored. If there is no such field, every call counts.
+- `event_id` (or `invoice_id`, `id`, ...) is used to ignore duplicates. Without one, the same phone + project inside 10 minutes counts as a duplicate.
+- Responses: `200` accepted, duplicate or ignored (the PMS should not retry); `401` bad secret; `422` no usable name or India number (`91` + 10 digits); `400` invalid JSON.
+- `/demo` has a **PMS connection** panel: the URL to copy, a **Send sample event** button (same code path, no secret needed), and the last events with their outcome. `GET /api/pms-webhook` is a health check.
+- Set `WEBHOOK_SECRET` (shared with the PMS team) in the deployed environment; without it the webhook answers 401.
+
 ## Getting each credential
 
 ### Gemini

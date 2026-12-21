@@ -65,10 +65,29 @@ export interface RuntimeInfo {
   sheets: { lastOk?: boolean; lastError?: string; lastAt?: string };
 }
 
+export type PmsOutcome = "processing" | "sent" | "preview" | "failed" | "duplicate" | "ignored" | "invalid";
+
+/** One call received from the PMS (or fired from the demo's "sample event" button). */
+export interface PmsEventRecord {
+  id: string;
+  receivedAt: string; // ISO
+  source: "pms" | "sample";
+  /** The PMS's own unique id for the event/invoice, if it sent one. */
+  eventId: string;
+  dedupeKey: string;
+  clientName: string;
+  phoneMasked: string;
+  service: string;
+  projectId?: string;
+  outcome: PmsOutcome;
+  note: string;
+}
+
 export interface DemoState {
   clients: ClientRecord[];
   escalations: EscalationRecord[];
   runtime: RuntimeInfo;
+  pmsEvents: PmsEventRecord[];
 }
 
 export interface IntegrationStatusItem {
@@ -82,3 +101,4 @@ export interface IntegrationStatusItem {
 /** Client record as sent to the browser: phone number masked. */
 export type PublicClient = Omit<ClientRecord, "phone"> & { phoneMasked: string };
 export type PublicEscalation = Omit<EscalationRecord, "phone"> & { phoneMasked: string };
+export type PublicPmsEvent = Omit<PmsEventRecord, "dedupeKey">;

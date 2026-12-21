@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { IntegrationStatusItem, PublicClient, PublicEscalation } from "@/lib/types";
+import type { IntegrationStatusItem, PublicClient, PublicEscalation, PublicPmsEvent } from "@/lib/types";
 import DemoNav from "./DemoNav";
 import IntegrationPanel from "./IntegrationPanel";
 import PhoneFrame from "./PhoneFrame";
+import PmsPanel from "./PmsPanel";
 import Simulator from "./Simulator";
 import { ClientsTable, Escalations } from "./Tables";
 
@@ -15,6 +16,8 @@ interface StateResponse {
   clients: PublicClient[];
   escalations: PublicEscalation[];
   integrations: IntegrationStatusItem[];
+  pmsEvents: PublicPmsEvent[];
+  pmsSecretSet: boolean;
 }
 
 export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
@@ -63,6 +66,10 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
       />
 
       {data && <IntegrationPanel items={data.integrations} demoMode={data.demoMode} />}
+
+      {data && (
+        <PmsPanel appUrl={data.appUrl} secretSet={data.pmsSecretSet} events={data.pmsEvents ?? []} onChanged={refresh} />
+      )}
 
       {!data ? (
         <p className="py-10 text-center text-sm text-slate-500">Loading...</p>

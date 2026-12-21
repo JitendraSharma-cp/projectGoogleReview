@@ -28,6 +28,7 @@ export function seedState(): DemoState {
     ],
     escalations: [],
     runtime: { gemini: {}, whatsapp: {}, sheets: {} },
+    pmsEvents: [],
   };
 }
 

@@ -25,6 +25,8 @@ export async function GET(req: Request) {
     appUrl: appUrlFor(req),
     clients: state.clients.map(toPublicClient),
     escalations: [...state.escalations].reverse().map(toPublicEscalation),
+    pmsEvents: [...state.pmsEvents].reverse().slice(0, 20).map(({ dedupeKey: _k, ...e }) => e),
+    pmsSecretSet: Boolean(env.webhookSecret),
     integrations,
   });
 }

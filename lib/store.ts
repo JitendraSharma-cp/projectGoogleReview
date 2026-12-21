@@ -52,6 +52,7 @@ function normalize(s: DemoState | null | undefined): DemoState | null {
   s.runtime.gemini = s.runtime.gemini ?? {};
   s.runtime.whatsapp = s.runtime.whatsapp ?? {};
   s.runtime.sheets = s.runtime.sheets ?? {};
+  s.pmsEvents = Array.isArray(s.pmsEvents) ? s.pmsEvents : [];
   return s;
 }
 
