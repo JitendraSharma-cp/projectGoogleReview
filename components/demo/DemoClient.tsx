@@ -53,7 +53,7 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
   const phoneSrc = selected ? `/p/${encodeURIComponent(selected.projectId)}?embed=1` : null;
 
   return (
-    <div className="flex flex-col gap-4 xl:h-[calc(100vh-2.5rem)]">
+    <div className="flex flex-col gap-4">
       <DemoNav
         active="demo"
         autoSync
@@ -74,7 +74,7 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
       {!data ? (
         <p className="py-10 text-center text-sm text-slate-500">Loading...</p>
       ) : (
-        <div className="grid gap-6 xl:min-h-0 xl:flex-1 xl:grid-cols-[330px_330px_minmax(0,1fr)] xl:grid-rows-1">
+        <div className="grid gap-6 xl:h-[820px] xl:grid-cols-[330px_330px_minmax(0,1fr)] xl:grid-rows-1">
           <div className="h-[560px] min-h-0 xl:h-full">
           <Simulator
             clients={data.clients}
@@ -88,11 +88,11 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
           <div className="min-h-0 xl:h-full">
             <PhoneFrame src={phoneSrc} reloadKey={reloadKey + (selected?.status === "Pending" || selected?.status === "Paid" ? 0 : 1000)} />
           </div>
-          <div className="scroll-thin flex min-h-0 flex-col gap-5 xl:h-full xl:overflow-y-auto">
+          <div className="flex min-h-0 flex-col gap-5 xl:h-full">
             <div className="h-[420px] shrink-0">
               <ClientsTable clients={data.clients} />
             </div>
-            <div className="h-[520px] min-h-0 xl:h-auto xl:min-h-[320px] xl:flex-1">
+            <div className="h-[520px] min-h-0 xl:h-auto xl:flex-1">
               <Escalations items={data.escalations} />
             </div>
           </div>
