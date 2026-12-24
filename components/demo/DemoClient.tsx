@@ -88,11 +88,11 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
           <div className="min-h-0 xl:h-full">
             <PhoneFrame src={phoneSrc} reloadKey={reloadKey + (selected?.status === "Pending" || selected?.status === "Paid" ? 0 : 1000)} />
           </div>
-          <div className="flex min-h-0 flex-col gap-5 xl:h-full">
-            <div className="h-[300px] min-h-0 xl:h-auto xl:flex-[2]">
+          <div className="scroll-thin flex min-h-0 flex-col gap-5 xl:h-full xl:overflow-y-auto">
+            <div className="h-[420px] shrink-0">
               <ClientsTable clients={data.clients} />
             </div>
-            <div className="h-[520px] min-h-0 xl:h-auto xl:flex-[3]">
+            <div className="h-[520px] min-h-0 xl:h-auto xl:min-h-[320px] xl:flex-1">
               <Escalations items={data.escalations} />
             </div>
           </div>
