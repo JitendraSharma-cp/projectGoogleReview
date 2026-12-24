@@ -7,6 +7,7 @@ import IntegrationPanel from "./IntegrationPanel";
 import PhoneFrame from "./PhoneFrame";
 import PmsPanel from "./PmsPanel";
 import Simulator from "./Simulator";
+import WeeklyStats from "./WeeklyStats";
 import { ClientsTable, Escalations } from "./Tables";
 
 interface StateResponse {
@@ -66,6 +67,8 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
       />
 
       {data && <IntegrationPanel items={data.integrations} demoMode={data.demoMode} />}
+
+      {data && <WeeklyStats />}
 
       {data && (
         <PmsPanel appUrl={data.appUrl} secretSet={data.pmsSecretSet} events={data.pmsEvents ?? []} onChanged={refresh} />

@@ -1,6 +1,6 @@
 import { clientButtonsBody } from "./messages";
 import { feedbackLink, findClient, noteSheets, noteWa, privateLink, reviewLink } from "./ops";
-import { upsertClientRow } from "./sheets";
+import { bumpStat, upsertClientRow } from "./sheets";
 import { mutate } from "./store";
 import type { ClientRecord } from "./types";
 import { getWhatsApp } from "./whatsapp";
@@ -51,6 +51,8 @@ export async function sendLinkFlow(projectId: string, req?: Request): Promise<Se
   ]);
   const waRes = waR.status === "fulfilled" ? waR.value : { ok: false, error: "WhatsApp step crashed" };
   const shRes = shR.status === "fulfilled" ? shR.value : { ok: false, error: "Sheets step crashed" };
+
+  if (waRes.ok) await bumpStat(client.projectId, "Messages_Sent");
 
   const updated = await mutate((s) => {
     noteWa(s, waRes);

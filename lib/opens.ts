@@ -1,6 +1,6 @@
 import { log, safeErr } from "./env";
 import { findClient, noteSheets } from "./ops";
-import { upsertClientRow } from "./sheets";
+import { bumpStat, upsertClientRow } from "./sheets";
 import { mutate } from "./store";
 
 // Link-preview and scanner requests are not a person tapping the button.
@@ -14,6 +14,7 @@ export const isBot = (userAgent: string) => BOT_RE.test(userAgent);
  */
 export async function recordOpen(projectId: string, button: "google" | "private"): Promise<void> {
   try {
+    let firstGoogleOpen = false;
     const client = await mutate((s) => {
       const c = findClient(s, projectId);
       if (!c) return null;
@@ -22,6 +23,7 @@ export async function recordOpen(projectId: string, button: "google" | "private"
       if (button === "google") {
         if (!c.googleOpenedAt) {
           c.googleOpenedAt = now;
+          firstGoogleOpen = true;
           changed = true;
         }
         if (c.status === "Pending" || c.status === "Paid" || c.status === "WhatsApp Link Sent") {
@@ -36,6 +38,7 @@ export async function recordOpen(projectId: string, button: "google" | "private"
       return changed ? { ...c } : null;
     });
     if (client) {
+      if (firstGoogleOpen) await bumpStat(projectId, "Google_Opened");
       const sh = await upsertClientRow(client);
       await mutate((s) => noteSheets(s, sh));
     }

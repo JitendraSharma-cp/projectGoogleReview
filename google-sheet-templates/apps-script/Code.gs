@@ -25,6 +25,7 @@ var APP_URL = "https://your-app.vercel.app"; // <-- your deployed app, no traili
 
 var CLIENT_SHEET = "1_Client_Deliveries";
 var ESCALATION_SHEET = "2_Private_Escalations";
+var STATS_SHEET = "3_Daily_Stats"; // created automatically
 var MAX_ROWS = 500;
 
 var CLIENT_HEADERS = [
@@ -36,6 +37,7 @@ var ESCALATION_HEADERS = [
   "Timestamp", "Project_ID", "Client_Name", "WhatsApp_Number", "Issue_Chips",
   "Note", "AI_Summary", "Urgency", "Suggested_Reply", "Founder_Alert_Sent"
 ];
+var STATS_HEADERS = ["Date", "Messages_Sent", "Google_Opened", "Review_Total"];
 
 function doGet() {
   // Health check only. Never returns sheet data.
@@ -85,6 +87,17 @@ function doPost(e) {
         return json_({ ok: true, rows: readRows_(getSheet_(ss, CLIENT_SHEET, CLIENT_HEADERS), CLIENT_HEADERS) });
       case "list_escalations":
         return json_({ ok: true, rows: readRows_(getSheet_(ss, ESCALATION_SHEET, ESCALATION_HEADERS), ESCALATION_HEADERS) });
+      case "bump_stat":
+        if (body.field !== "Messages_Sent" && body.field !== "Google_Opened") {
+          return json_({ ok: false, error: "Unknown field" });
+        }
+        writeStat_(getSheet_(ss, STATS_SHEET, STATS_HEADERS), body.date, body.field, function (old) { return old + 1; });
+        return json_({ ok: true });
+      case "set_review_total":
+        writeStat_(getSheet_(ss, STATS_SHEET, STATS_HEADERS), body.date, "Review_Total", function () { return Number(body.total); });
+        return json_({ ok: true });
+      case "list_stats":
+        return json_({ ok: true, rows: readRows_(getSheet_(ss, STATS_SHEET, STATS_HEADERS), STATS_HEADERS) });
       default:
         return json_({ ok: false, error: "Unknown action" });
     }
@@ -234,6 +247,26 @@ function upsertClient_(sheet, row) {
   var range = sheet.getRange(target, 1, 1, CLIENT_HEADERS.length);
   range.setNumberFormat("@");
   range.setValues([values]);
+}
+
+// One row per day. Finds (or adds) the row for the date and updates one column.
+function writeStat_(sheet, date, field, update) {
+  date = String(date || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Bad date");
+  var last = sheet.getLastRow();
+  var target = 0;
+  if (last > 1) {
+    var dates = sheet.getRange(2, 1, last - 1, 1).getValues();
+    for (var i = 0; i < dates.length; i++) {
+      if (cellText_(dates[i][0]) === date) { target = i + 2; break; }
+    }
+  }
+  if (!target) {
+    target = last + 1;
+    sheet.getRange(target, 1).setNumberFormat("@").setValue(date);
+  }
+  var cell = sheet.getRange(target, STATS_HEADERS.indexOf(field) + 1);
+  cell.setValue(update(Number(cell.getValue()) || 0));
 }
 
 // Removes every data row below the header (keeps the header and formatting of row 1).

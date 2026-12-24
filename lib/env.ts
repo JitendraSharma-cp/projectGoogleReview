@@ -54,6 +54,10 @@ export const env = {
   get googlePlaceId() {
     return clean(process.env.NEXT_PUBLIC_GOOGLE_PLACE_ID);
   },
+  /** Server-only key for the Places API (New). Without it, review counts are not shown. */
+  get placesKey() {
+    return clean(process.env.GOOGLE_PLACES_API_KEY);
+  },
   get demoDelaySeconds() {
     const n = Number(clean(process.env.NEXT_PUBLIC_DEMO_DELAY_SECONDS));
     return Number.isFinite(n) && n >= 0 && n <= 120 ? Math.round(n) : 5;
@@ -92,6 +96,7 @@ export function redact(text: string): string {
     env.redisToken,
     env.geminiKey,
     env.waToken,
+    env.placesKey,
     process.env.UPSTASH_REDIS_REST_TOKEN,
     process.env.KV_REST_API_TOKEN,
   ];

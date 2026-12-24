@@ -104,6 +104,27 @@ export function appendEscalationRow(e: EscalationRecord): Promise<SheetsResult> 
   return callWebApp({ action: "append_escalation", row: escalationToRow(e) });
 }
 
+// ---- daily stats (3_Daily_Stats tab) ----
+
+export type StatField = "Messages_Sent" | "Google_Opened";
+
+/** Calendar date in India, YYYY-MM-DD. */
+export const statDate = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** Adds 1 to today's counter. PMS webhook records are not counted. */
+export function bumpStat(projectId: string, field: StatField): Promise<SheetsResult> {
+  if (isPmsProject(projectId)) return Promise.resolve(PMS_SKIPPED);
+  return callWebApp({ action: "bump_stat", date: statDate(), field });
+}
+
+export function setReviewTotal(date: string, total: number): Promise<SheetsResult> {
+  return callWebApp({ action: "set_review_total", date, total });
+}
+
+export function listStatRows(): Promise<SheetsResult> {
+  return callWebApp({ action: "list_stats" });
+}
+
 // ---- two-way sync helpers ----
 
 export function listClientRows(): Promise<SheetsResult> {
