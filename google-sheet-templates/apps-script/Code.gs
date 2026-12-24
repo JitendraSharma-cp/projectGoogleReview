@@ -29,7 +29,8 @@ var MAX_ROWS = 500;
 
 var CLIENT_HEADERS = [
   "Project_ID", "Client_Name", "WhatsApp_Number", "Service_Delivered",
-  "Invoice_Status", "Feedback_Link", "Status_Updated_At", "WhatsApp_Opt_In"
+  "Invoice_Status", "Feedback_Link", "Status_Updated_At", "WhatsApp_Opt_In",
+  "Google_Opened_At", "Private_Opened_At"
 ];
 var ESCALATION_HEADERS = [
   "Timestamp", "Project_ID", "Client_Name", "WhatsApp_Number", "Issue_Chips",

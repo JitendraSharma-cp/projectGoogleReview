@@ -1,5 +1,6 @@
 import { feedbackLink } from "./ops";
 import { cleanChips, cleanText } from "./sanitize";
+import { isPmsProject } from "./seed";
 import type { SheetRow } from "./sheets";
 import { STATUSES, type ClientRecord, type ClientStatus, type DemoState, type EscalationRecord } from "./types";
 
@@ -41,6 +42,12 @@ function ts(v: string | undefined): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
+/** Sheet cell -> ISO time, or undefined when empty or unreadable. */
+function isoCell(v: string | undefined): string | undefined {
+  const n = ts(v);
+  return Number.isNaN(n) ? undefined : new Date(n).toISOString();
+}
+
 /** Merge sheet rows into state (mutates state). Newer Status_Updated_At wins; ties keep the app copy. */
 export function mergeFromSheet(
   state: DemoState,
@@ -72,6 +79,8 @@ export function mergeFromSheet(
     const sheetTs = ts(row.Status_Updated_At);
     const sheetOptIn = parseOptIn(row.WhatsApp_Opt_In);
     const existing = state.clients.find((c) => c.projectId === projectId);
+    const sheetGoogle = isoCell(row.Google_Opened_At);
+    const sheetPrivate = isoCell(row.Private_Opened_At);
 
     if (!existing) {
       if (state.clients.length >= 50) {
@@ -87,10 +96,19 @@ export function mergeFromSheet(
         feedbackLink: feedbackLink(projectId, req),
         updatedAt: Number.isNaN(sheetTs) ? new Date().toISOString() : new Date(sheetTs).toISOString(),
         optIn: sheetOptIn ?? false,
+        googleOpenedAt: sheetGoogle,
+        privateOpenedAt: sheetPrivate,
       });
       report.clientsAdded++;
       continue;
     }
+
+    // Open times are only ever set once, so whichever side has one fills the other.
+    existing.googleOpenedAt ??= sheetGoogle;
+    existing.privateOpenedAt ??= sheetPrivate;
+    const opensMissing = Boolean(
+      (existing.googleOpenedAt && !sheetGoogle) || (existing.privateOpenedAt && !sheetPrivate),
+    );
 
     const appTs = ts(existing.updatedAt);
     const sheetWins = !Number.isNaN(sheetTs) && (Number.isNaN(appTs) || sheetTs > appTs);
@@ -100,7 +118,10 @@ export function mergeFromSheet(
       existing.status !== sheetStatus ||
       (sheetPhone !== "" && existing.phone !== sheetPhone) ||
       (sheetOptIn !== undefined && Boolean(existing.optIn) !== sheetOptIn);
-    if (!differs) continue;
+    if (!differs) {
+      if (opensMissing) report.pushClients.push({ ...existing });
+      continue;
+    }
     if (sheetWins) {
       existing.name = name;
       existing.service = sheetService;
@@ -161,11 +182,14 @@ export function mergeFromSheet(
     known.add(k);
     report.escalationsAdded++;
   }
+  // PMS webhook records are never written to the sheet.
+  report.pushClients = report.pushClients.filter((c) => !isPmsProject(c.projectId));
+
   state.escalations.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
   if (state.escalations.length > 100) state.escalations.splice(0, state.escalations.length - 100);
 
   for (const e of state.escalations) {
-    if (e.aiSource !== "sheet" && e.sheetsOk === false && !sheetKeys.has(key(e.timestamp, e.projectId))) {
+    if (!isPmsProject(e.projectId) && e.aiSource !== "sheet" && e.sheetsOk === false && !sheetKeys.has(key(e.timestamp, e.projectId))) {
       report.pushEscalations.push({ ...e });
     }
   }

@@ -2,6 +2,16 @@ import { BellOff, BellRing, Bot, Cpu, MessageSquareReply } from "lucide-react";
 import type { PublicClient, PublicEscalation } from "@/lib/types";
 import { StatusBadge, UrgencyBadge } from "./badges";
 
+function OpenedCell({ at }: { at?: string }) {
+  if (!at) return <span className="text-slate-400">&mdash;</span>;
+  const d = new Date(at);
+  return (
+    <span className="whitespace-nowrap font-medium text-slate-900" title={d.toLocaleString()}>
+      {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+    </span>
+  );
+}
+
 export function ClientsTable({ clients }: { clients: PublicClient[] }) {
   return (
     <section className="panel flex h-full min-h-0 flex-col" aria-label="1_Client_Deliveries">
@@ -10,7 +20,7 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
         <span className="font-mono text-[11px] text-slate-500">1_Client_Deliveries</span>
       </div>
       <div className="scroll-thin -mx-1 min-h-0 flex-1 overflow-auto px-1">
-        <table className="w-full min-w-[580px] text-left text-xs">
+        <table className="w-full min-w-[820px] text-left text-xs">
           <thead className="sticky top-0 z-10 bg-white">
             <tr className="text-[11px] uppercase tracking-wide text-slate-500">
               <th className="pb-2 pr-3 font-semibold">ID</th>
@@ -18,6 +28,8 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
               <th className="pb-2 pr-3 font-semibold">WhatsApp</th>
               <th className="pb-2 pr-3 font-semibold">Service</th>
               <th className="pb-2 pr-3 font-semibold">Status</th>
+              <th className="pb-2 pr-3 font-semibold">Google opened</th>
+              <th className="pb-2 pr-3 font-semibold">Private opened</th>
               <th className="pb-2 pr-3 font-semibold">Opt-in</th>
               <th className="pb-2 font-semibold">Updated</th>
             </tr>
@@ -35,20 +47,22 @@ export function ClientsTable({ clients }: { clients: PublicClient[] }) {
                     <div className="mt-1 text-[10px] text-slate-500">not delivered (preview only)</div>
                   )}
                 </td>
+                <td className="py-2.5 pr-3"><OpenedCell at={c.googleOpenedAt} /></td>
+                <td className="py-2.5 pr-3"><OpenedCell at={c.privateOpenedAt} /></td>
                 <td className="py-2.5 pr-3 text-slate-700">{c.optIn ? "Yes" : <span className="text-amber-800">No</span>}</td>
                 <td className="py-2.5 text-slate-500">{new Date(c.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
               </tr>
             ))}
             {clients.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-6 text-center text-slate-500">No rows</td>
+                <td colSpan={9} className="py-6 text-center text-slate-500">No rows</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
       <p className="mt-3 shrink-0 text-[11px] text-slate-500">
-        &quot;Review Link Opened&quot; means the client opened the Google link. It does not mean a review was posted.
+        Opened columns show the first time each button was opened. Opening the Google link does not mean a review was posted.
       </p>
     </section>
   );

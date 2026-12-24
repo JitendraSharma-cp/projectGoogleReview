@@ -1,4 +1,5 @@
 import { env, log, safeErr } from "./env";
+import { isPmsProject } from "./seed";
 import type { ClientRecord, EscalationRecord } from "./types";
 
 export type SheetRow = Record<string, string>;
@@ -70,6 +71,8 @@ export function clientToRow(c: ClientRecord): SheetRow {
     Feedback_Link: c.feedbackLink,
     Status_Updated_At: c.updatedAt,
     WhatsApp_Opt_In: c.optIn ? "Yes" : "No",
+    Google_Opened_At: c.googleOpenedAt ?? "",
+    Private_Opened_At: c.privateOpenedAt ?? "",
   };
 }
 
@@ -88,11 +91,16 @@ export function escalationToRow(e: EscalationRecord): SheetRow {
   };
 }
 
+/** PMS webhook records stay out of the sheet: reported as skipped, not as a failure. */
+const PMS_SKIPPED: SheetsResult = { ok: true, skipped: true };
+
 export function upsertClientRow(c: ClientRecord): Promise<SheetsResult> {
+  if (isPmsProject(c.projectId)) return Promise.resolve(PMS_SKIPPED);
   return callWebApp({ action: "upsert_client", row: clientToRow(c) });
 }
 
 export function appendEscalationRow(e: EscalationRecord): Promise<SheetsResult> {
+  if (isPmsProject(e.projectId)) return Promise.resolve(PMS_SKIPPED);
   return callWebApp({ action: "append_escalation", row: escalationToRow(e) });
 }
 

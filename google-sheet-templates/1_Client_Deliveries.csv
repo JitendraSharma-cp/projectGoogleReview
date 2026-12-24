@@ -1,7 +1,7 @@
-Project_ID,Client_Name,WhatsApp_Number,Service_Delivered,Invoice_Status,Feedback_Link,Status_Updated_At,WhatsApp_Opt_In
-CPX-198,Ananya Desai,910000000091,Custom Shopify Store,WhatsApp Link Sent,https://your-app.vercel.app/p/CPX-198,2026-11-18T10:42:00.000Z,Yes
-CPX-199,Karan Bhatt,910000000092,Shopify Plus Migration,Review Link Opened,https://your-app.vercel.app/p/CPX-199,2026-11-20T15:05:00.000Z,Yes
-CPX-200,Sneha Joshi,910000000093,MERN Web Application,Paid,https://your-app.vercel.app/p/CPX-200,2026-11-24T09:30:00.000Z,Yes
-CPX-201,Vikram Patel,910000000094,UI/UX & CRO Audit,Issue Escalated,https://your-app.vercel.app/p/CPX-201,2026-11-26T17:12:00.000Z,Yes
-CPX-202,Pooja Mehta,910000000095,Custom Shopify Store,Pending,https://your-app.vercel.app/p/CPX-202,2026-12-01T11:00:00.000Z,No
-CPX-203,Nikhil Rao,910000000096,Shopify Plus Migration,Pending,https://your-app.vercel.app/p/CPX-203,2026-12-03T13:20:00.000Z,No
+Project_ID,Client_Name,WhatsApp_Number,Service_Delivered,Invoice_Status,Feedback_Link,Status_Updated_At,WhatsApp_Opt_In,Google_Opened_At,Private_Opened_At
+CPX-198,Ananya Desai,910000000091,Custom Shopify Store,WhatsApp Link Sent,https://your-app.vercel.app/p/CPX-198,2026-11-18T10:42:00.000Z,Yes,,
+CPX-199,Karan Bhatt,910000000092,Shopify Plus Migration,Review Link Opened,https://your-app.vercel.app/p/CPX-199,2026-11-20T15:05:00.000Z,Yes,,
+CPX-200,Sneha Joshi,910000000093,MERN Web Application,Paid,https://your-app.vercel.app/p/CPX-200,2026-11-24T09:30:00.000Z,Yes,,
+CPX-201,Vikram Patel,910000000094,UI/UX & CRO Audit,Issue Escalated,https://your-app.vercel.app/p/CPX-201,2026-11-26T17:12:00.000Z,Yes,,
+CPX-202,Pooja Mehta,910000000095,Custom Shopify Store,Pending,https://your-app.vercel.app/p/CPX-202,2026-12-01T11:00:00.000Z,No,,
+CPX-203,Nikhil Rao,910000000096,Shopify Plus Migration,Pending,https://your-app.vercel.app/p/CPX-203,2026-12-03T13:20:00.000Z,No,,

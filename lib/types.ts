@@ -38,6 +38,10 @@ export interface ClientRecord {
   /** true only if the WhatsApp provider really accepted the client-link message */
   waSent?: boolean;
   waNote?: string;
+  /** first time "Write a Google review" was opened (does not mean a review was posted) */
+  googleOpenedAt?: string;
+  /** first time the "Tell us privately" page was opened */
+  privateOpenedAt?: string;
 }
 
 export interface EscalationRecord {

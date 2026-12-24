@@ -1,17 +1,13 @@
 import { after, NextResponse } from "next/server";
-import { googleReviewUrl, log, safeErr } from "@/lib/env";
-import { findClient, noteSheets } from "@/lib/ops";
+import { googleReviewUrl } from "@/lib/env";
+import { isBot, recordOpen } from "@/lib/opens";
 import { rateLimit } from "@/lib/ratelimit";
-import { upsertClientRow } from "@/lib/sheets";
-import { mutate } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
-// Link-preview and scanner requests are not a person tapping the button.
-const BOT_RE = /bot|crawl|spider|preview|facebookexternalhit|whatsapp\/|slurp|headless|curl|wget/i;
 
 /** Same Google page for every client, whatever their status. */
 function redirect() {
@@ -37,26 +33,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!ID_RE.test(id)) return redirect();
 
   const ua = req.headers.get("user-agent") ?? "";
-  if (!BOT_RE.test(ua) && rateLimit(req, "review-redirect", 60).ok) {
-    after(async () => {
-      try {
-        const client = await mutate((s) => {
-          const c = findClient(s, id);
-          if (!c) return null; // unknown id: still redirect, nothing to record
-          if (c.status === "Pending" || c.status === "Paid" || c.status === "WhatsApp Link Sent") {
-            c.status = "Review Link Opened";
-            c.updatedAt = new Date().toISOString();
-          }
-          return { ...c };
-        });
-        if (client) {
-          const sh = await upsertClientRow(client);
-          await mutate((s) => noteSheets(s, sh));
-        }
-      } catch (e) {
-        log.warn("review-redirect", `Could not record click: ${safeErr(e)}`);
-      }
-    });
+  if (!isBot(ua) && rateLimit(req, "review-redirect", 60).ok) {
+    after(() => recordOpen(id, "google"));
   }
   return redirect();
 }

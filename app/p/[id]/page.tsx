@@ -1,7 +1,10 @@
 import { Link2Off } from "lucide-react";
+import { headers } from "next/headers";
+import { after } from "next/server";
 import Logo from "@/components/Logo";
 import NotReady from "@/components/NotReady";
 import PrivateForm from "@/components/PrivateForm";
+import { isBot, recordOpen } from "@/lib/opens";
 import { loadState } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +25,7 @@ export default async function PrivatePage({
   const companyName = process.env.NEXT_PUBLIC_COMPANY_NAME || "CreatPix Infotech";
   const projectId = /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : "";
 
-  let client: { name: string; service: string; status: string } | null = null;
+  let client: { name: string; service: string; status: string; privateOpenedAt?: string } | null = null;
   if (projectId) {
     try {
       const state = await loadState();
@@ -30,6 +33,12 @@ export default async function PrivatePage({
     } catch {
       /* treated as not found below */
     }
+  }
+
+  // Count a real visit to the form. The control center's phone preview (embed=1) is not the client.
+  if (client && !embed && !client.privateOpenedAt && client.status !== "Pending" && client.status !== "Paid") {
+    const ua = (await headers()).get("user-agent") ?? "";
+    if (!isBot(ua)) after(() => recordOpen(projectId, "private"));
   }
 
   return (

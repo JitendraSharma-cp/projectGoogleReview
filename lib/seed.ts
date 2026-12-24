@@ -32,6 +32,18 @@ export function seedState(): DemoState {
   };
 }
 
+/** Clients created by the PMS webhook have their own ID series. They are never written to Google Sheets. */
+export const isPmsProject = (projectId: string) => projectId.startsWith("PMS-");
+
+export function nextPmsProjectId(clients: ClientRecord[]): string {
+  let max = 100;
+  for (const c of clients) {
+    const m = /^PMS-(\d+)$/.exec(c.projectId);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `PMS-${max + 1}`;
+}
+
 export function nextProjectId(clients: ClientRecord[]): string {
   let max = 207;
   for (const c of clients) {

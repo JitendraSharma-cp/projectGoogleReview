@@ -1,8 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { env, log, safeErr } from "./env";
 import { sendLinkFlow } from "./flow";
-import { feedbackLink, newProjectId } from "./ops";
+import { feedbackLink } from "./ops";
 import { cleanText, maskPhone } from "./sanitize";
+import { nextPmsProjectId } from "./seed";
 import { mutate } from "./store";
 import type { ClientRecord, PmsEventRecord, PmsOutcome } from "./types";
 
@@ -176,7 +177,7 @@ export async function handlePmsEvent(raw: unknown, req: Request, source: "pms" |
         pushEvent(s.pmsEvents, { ...base, outcome: "failed", note: "Demo is full (50 clients). Use Reset Demo." });
         return { kind: "full" as const };
       }
-      const projectId = newProjectId(s);
+      const projectId = nextPmsProjectId(s.clients);
       const c: ClientRecord = {
         projectId,
         name: f.name,
