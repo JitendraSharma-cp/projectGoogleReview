@@ -26,6 +26,8 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [showPhone, setShowPhone] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -60,24 +62,25 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
         autoSync
         offline={offline}
         onChanged={refresh}
+        onMessage={setStatusMsg}
+        showPhone={showPhone}
+        onTogglePhone={() => setShowPhone((v) => !v)}
         onReset={() => {
           setSelectedId(null);
           setReloadKey((k) => k + 1);
         }}
       />
 
-      {data && <IntegrationPanel items={data.integrations} demoMode={data.demoMode} />}
-
       {data && <WeeklyStats />}
-
-      {data && (
-        <PmsPanel appUrl={data.appUrl} secretSet={data.pmsSecretSet} events={data.pmsEvents ?? []} onChanged={refresh} />
-      )}
 
       {!data ? (
         <p className="py-10 text-center text-sm text-slate-500">Loading...</p>
       ) : (
-        <div className="grid gap-6 xl:h-[820px] xl:grid-cols-[330px_330px_minmax(0,1fr)] xl:grid-rows-1">
+        <div
+          className={`grid gap-6 xl:h-[820px] xl:grid-rows-1 ${
+            showPhone ? "xl:grid-cols-[330px_330px_minmax(0,1fr)]" : "xl:grid-cols-[330px_minmax(0,1fr)]"
+          }`}
+        >
           <div className="h-[560px] min-h-0 xl:h-full">
           <Simulator
             clients={data.clients}
@@ -88,9 +91,11 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
             onChanged={refresh}
           />
           </div>
-          <div className="min-h-0 xl:h-full">
-            <PhoneFrame src={phoneSrc} reloadKey={reloadKey + (selected?.status === "Pending" || selected?.status === "Paid" ? 0 : 1000)} />
-          </div>
+          {showPhone && (
+            <div className="min-h-0 xl:h-full">
+              <PhoneFrame src={phoneSrc} reloadKey={reloadKey + (selected?.status === "Pending" || selected?.status === "Paid" ? 0 : 1000)} />
+            </div>
+          )}
           <div className="flex min-h-0 flex-col gap-5 xl:h-full">
             <div className="h-[420px] shrink-0">
               <ClientsTable clients={data.clients} />
@@ -101,6 +106,18 @@ export default function DemoClient({ delaySeconds }: { delaySeconds: number }) {
           </div>
         </div>
       )}
+
+      {data && (
+        <PmsPanel appUrl={data.appUrl} secretSet={data.pmsSecretSet} events={data.pmsEvents ?? []} onChanged={refresh} />
+      )}
+
+      {statusMsg && (
+        <p role="status" className="rounded-xl bg-white px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200">
+          {statusMsg}
+        </p>
+      )}
+
+      {data && <IntegrationPanel items={data.integrations} demoMode={data.demoMode} />}
     </div>
   );
 }

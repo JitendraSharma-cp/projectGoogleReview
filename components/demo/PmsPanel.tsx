@@ -25,7 +25,7 @@ export default function PmsPanel({
   events: PublicPmsEvent[];
   onChanged: () => void;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("Ananya Desai");
   const [phone, setPhone] = useState("91");
   const [service, setService] = useState("Custom Shopify Store");

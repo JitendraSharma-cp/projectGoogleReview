@@ -15,14 +15,23 @@ interface Props {
   onChanged?: () => void | Promise<void>;
   /** Called after a reset, so the page can clear its selection. */
   onReset?: () => void;
+  /** Phone preview toggle (control center only). */
+  showPhone?: boolean;
+  onTogglePhone?: () => void;
+  /** When given, sync and reset messages go to the page instead of showing under the header. */
+  onMessage?: (message: string) => void;
 }
 
 const DEMO_CLIENT_ID = "CPX-204";
 
-export default function DemoNav({ active, autoSync = false, offline = false, onChanged, onReset }: Props) {
+export default function DemoNav({ active, autoSync = false, offline = false, onChanged, onReset, showPhone, onTogglePhone, onMessage }: Props) {
   const [syncing, setSyncing] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    onMessage?.(msg);
+  }, [msg, onMessage]);
 
   const syncSheet = useCallback(
     async (auto: boolean) => {
@@ -115,6 +124,12 @@ export default function DemoNav({ active, autoSync = false, offline = false, onC
               <ExternalLink size={11} aria-hidden />
             </a>
           </div>
+          {onTogglePhone && (
+            <button type="button" onClick={onTogglePhone} aria-pressed={showPhone} className="btn-quiet btn-sm">
+              <Smartphone size={14} aria-hidden />
+              {showPhone ? "Hide phone" : "Show phone"}
+            </button>
+          )}
           <button type="button" onClick={() => void syncSheet(false)} disabled={syncing} className="btn-quiet btn-sm" title="Pull from and push to the Google Sheet">
             {syncing ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />}
             Sync
@@ -126,7 +141,7 @@ export default function DemoNav({ active, autoSync = false, offline = false, onC
         </nav>
       </header>
 
-      {msg && (
+      {msg && !onMessage && (
         <p role="status" className="animate-rise rounded-xl bg-white px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200">
           {msg}
         </p>
